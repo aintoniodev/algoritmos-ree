@@ -85,17 +85,10 @@ register("best", lambda: Ensemble(["ridge_h16", "gbm_blocks", "gbm_members"], [0
 
 # ---- second run: candidates that adapt to REE's 2025-12-11 change of definition (self-consumption inside "Real")
 from .models import OnlineAdapter  # noqa: E402
-R1 = B1.but(regime=True, obs_wx=True)
+R1 = B1.but(regime=True, obs_wx=True)   # regime flag: the ridge splits its radiation columns on it, trees can split on it
 _RK = dict(alpha=3.0, rich=2, **H16)
 register("ridge_reg", lambda: HourRidge(R1, halflife_days=730, **_RK))                         # explicit regime block
-register("ridge_h16_hl365", lambda: HourRidge(B1, halflife_days=365, **_RK))                  # shorter memory
-register("ridge_h16_hl180", lambda: HourRidge(B1, halflife_days=180, alpha=10.0, rich=2, **H16))
-register("ridge_reg_hl365", lambda: HourRidge(R1, halflife_days=365, **_RK))
-register("adapt_ridge", lambda: OnlineAdapter("ridge_h16", B1))                               # online residual correction
-register("adapt_ridge_b", lambda: OnlineAdapter("ridge_h16", B1, cov=()))                     # level only (per hour)
-register("adapt_reg", lambda: OnlineAdapter("ridge_reg", R1))
 
-register("adapt_reg_b", lambda: OnlineAdapter("ridge_reg", R1, cov=()))
 register("gbm_reg", lambda: GBM(R1, params=L2, **H19))                                        # trees can split on the regime flag
 
 # ---- ablations of the per-hour ridge (ridge_reg): each drops one block of features / one data source
@@ -111,6 +104,12 @@ register("abl_h19", _A(R1, train_start="2019-02-01"))             # no 2016-2018
 register("abl_no_yearly", _A(R1.but(yearly=False)))               # no same-weekday-last-year profile
 register("abl_no_simday", _A(R1.but(similar_day=False)))          # no last Sunday / Saturday lags
 
+# After the ablation: the ridge without the blocks that did not earn their place (day-part levels, last
+# Sunday/Saturday, latest-run weather of the lag days).
+R2 = B1.but(regime=True, blocks=False, similar_day=False)
+register("ridge_v2", lambda: HourRidge(R2, halflife_days=730, **_RK))
+register("adapt_v2", lambda: OnlineAdapter("ridge_v2", R2))
+
 ABLATION_REF = "ridge_reg"
 ABLATIONS = {"abl_no_m9": "muestras de 5 min 09:00-09:35 de D-1", "abl_no_morning": "todo lo medido en D-1 (madrugada + 09:00-09:35)",
              "abl_gfs_only": "ECMWF / ICON / ARPEGE (queda solo GFS)", "abl_no_wx_extra": "radiación, nubes, humedad, viento, lluvia",
@@ -120,11 +119,7 @@ ABLATIONS = {"abl_no_m9": "muestras de 5 min 09:00-09:35 de D-1", "abl_no_mornin
              "ridge_h16": "bloque de régimen (autoconsumo desde 2025-12-11)"}
 
 from .daily import DayModel  # noqa: E402
-register("day_ridge", lambda: DayModel(R1, "ridge", alpha=30.0))                              # whole-day ridge, cross-hour inputs
-register("day_ridge_a100", lambda: DayModel(R1, "ridge", alpha=100.0))
-register("day_ridge_a3", lambda: DayModel(R1, "ridge", alpha=3.0))
-register("day_ridge_a10", lambda: DayModel(R1, "ridge", alpha=10.0))
-register("day_mlp", lambda: DayModel(R1, "mlp", alpha=1.0))                                   # neural network (3 seeds)
+register("day_mlp", lambda: DayModel(R1, alpha=1.0))                                   # neural network (3 seeds)
 
 # Candidates of the nested protocol (gridfc.nested): the weights of every month are fitted on earlier months only.
-POOL = ["ridge_reg", "adapt_reg_b", "day_mlp", "gbm_reg"]
+POOL = ["adapt_v2", "day_mlp", "gbm_reg"]

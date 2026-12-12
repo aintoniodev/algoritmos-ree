@@ -32,6 +32,9 @@ class Model:
     def fit(self, ds: Dataset, train_end) -> "Model":
         return self
 
+    def __getstate__(self):      # fitted models are pickled by gridfc.live; cached feature frames are not part of them
+        return {k: v for k, v in self.__dict__.items() if not k.startswith("_")}
+
     def predict(self, ds: Dataset, days: list) -> pd.Series:
         raise NotImplementedError
 
@@ -250,16 +253,15 @@ class ResidualStage(Model):
 
 
 class OnlineAdapter(Model):
-    """Daily-updated correction of a base model, learned from the base's own recent walk-forward errors.
+    """Daily-updated level correction of a base model, learned from the base's own recent walk-forward errors.
 
-    For target day D and each local hour: weighted ridge of the base's relative error on a few covariates over
-    the dates D-window..D-2 (all measured before the issue time of D; the base forecasts of those dates were
-    themselves issued before the dates).  Reacts within days to a level or shape change that the monthly
-    refitted base model only learns slowly."""
+    For target day D and each local hour: recency-weighted mean of the base's relative error over the dates
+    D-window..D-2 (all measured before the issue time of D; the base forecasts of those dates were themselves
+    issued before the dates).  Reacts within days to a level change that the monthly refitted base only learns
+    slowly."""
 
-    def __init__(self, base, cfg, window=42, halflife=14, alpha=2.0, cov=("sw", "sw_d"), clip=0.2, shrink=1.0):
-        self.base, self.cfg, self.window, self.hl, self.alpha = base, cfg, window, halflife, alpha
-        self.cov, self.clip, self.shrink = tuple(cov), clip, shrink
+    def __init__(self, base, cfg, window=42, halflife=14, clip=0.2):
+        self.base, self.cfg, self.window, self.hl, self.clip = base, cfg, window, halflife, clip
 
     def predict_month(self, ds, month, allow_test):
         from .eval import month_preds
@@ -268,31 +270,16 @@ class OnlineAdapter(Model):
         X = features_for(ds, self.cfg).reindex(p.index)
         y = ds.y_raw.where(ds.valid).reindex(p.index)
         rr = (y / p - 1.0).clip(-0.3, 0.3).values
-        C = X[list(self.cov)].astype(float).values if self.cov else np.zeros((len(p), 0))
         hour, day = X["hour"].values, pd.to_datetime(X["date"].values)
         out = p.values.copy()
         for d in pd.date_range(month.start_time, month.end_time.normalize(), freq="D"):
             age = np.asarray((d - day).days)
             hist = (age >= 2) & (age <= self.window) & np.isfinite(rr)
-            w_all = 0.5 ** (age / self.hl)
+            w = 0.5 ** (age / self.hl)
             for h in np.unique(hour[day == d]):
                 tr, te = hist & (hour == h), (day == d) & (hour == h)
-                if tr.sum() < 7:
-                    continue
-                A, w = C[tr], w_all[tr]
-                mu = np.nanmean(A, axis=0) if A.shape[1] else np.zeros(0)
-                sd = np.nanstd(A, axis=0) if A.shape[1] else np.ones(0)
-                sd = np.where((sd > 0) & np.isfinite(sd), sd, 1.0)
-                Zt = np.nan_to_num((A - mu) / sd)
-                Zp = np.clip(np.nan_to_num((C[te] - mu) / sd), -3, 3)
-                b0 = np.average(rr[tr], weights=w)
-                if Zt.shape[1]:
-                    G = (Zt * w[:, None]).T @ Zt + self.alpha * np.eye(Zt.shape[1])
-                    beta = np.linalg.solve(G, (Zt * w[:, None]).T @ (rr[tr] - b0))
-                    corr = b0 + Zp @ beta
-                else:
-                    corr = np.full(te.sum(), b0)
-                out[te] = p.values[te] * (1.0 + self.shrink * np.clip(corr, -self.clip, self.clip))
+                if tr.sum() >= 7:
+                    out[te] = p.values[te] * (1.0 + np.clip(np.average(rr[tr], weights=w[tr]), -self.clip, self.clip))
         keep = np.asarray((day >= month.start_time) & (day <= month.end_time))
         return pd.Series(out[keep], index=p.index[keep])
 

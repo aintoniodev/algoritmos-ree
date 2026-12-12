@@ -1,239 +1,239 @@
-# Previsión D+1 de la demanda peninsular: OpenSTEF por defecto frente a gridfc
+# gridfc: previsión D+1 de la demanda peninsular, emitida D-1 a las 10:00
 
-**Resultado: la meta de −50 % de MAE no se alcanza en test.** El mejor modelo deja el MAE de test en
-480,5 MW frente a 854,7 MW de OpenSTEF por defecto: **−43,8 %**. En validación sí se superó (−54,8 %).
-El test se ejecutó una sola vez y no se ha ajustado nada después de verlo, así que la cifra queda como está.
+## Antes de empezar: qué entiendo que quieres y cómo de loco es
 
-| Modelo | Validación MAE (MW) | Validación MAPE | Test MAE (MW) | Test MAPE |
+**Lo que entiendo.** Quieres un previsor de demanda peninsular que, con lo que se sabe la víspera a las 10:00,
+se equivoque menos que la previsión que REE publica a pocas horas vista, y quieres que eso quede demostrado de
+la única forma que no admite trampas: prediciendo días que aún no han ocurrido, con la fecha del commit como
+testigo. El problema de fondo es la credibilidad del número. La primera fase dio 368 MW en validación y 480 MW
+en test: el modelo se había elegido mirando seis meses. Por eso pides dos cosas a la vez: un backtest en el
+que ninguna decisión pueda ver el mes que se puntúa, y una prueba prospectiva prerregistrada.
+
+**Cómo de loco es.** Mucho. 240 MW es un 0,8 % de la demanda media. Para llegar habría que ganar, con 14 a
+38 horas de antelación, a la previsión que el operador del sistema refresca a horas vista con toda su
+telemetría, que en este mismo backtest tiene 207 MW de MAE (257 MW desde julio de 2025). La literatura sobre
+previsión D+1 de demanda nacional sitúa a los buenos modelos entre el 1 % y el 1,5 % de MAPE; la meta pide
+bastante menos que eso. Mi estimación antes de empezar era que no se llegaría, y no se ha llegado.
+
+**Compromisos reales:**
+
+1. **El backtest anidado deja de ser virgen en cuanto se itera sobre él.** El protocolo elige features, modelo,
+   hiperparámetros y pesos con datos anteriores a cada mes, pero la lista de candidatos la escribo yo, y la he
+   escrito después de ver errores de 2021 a 2026. "Iterar hasta llegar" sobre el número anidado es, en sí,
+   una decisión manual que depende de los meses puntuados. La única medida limpia es la prospectiva.
+2. **La prueba prospectiva tarda al menos 30 días** y no se puede acelerar. Hoy no hay ningún día puntuado.
+3. **La meteorología es más vieja de lo que podría ser.** Para que el backtest use exactamente lo que habrá en
+   vivo, uso la previsión con 48 h de antelación; en vivo existe una pasada más fresca, pero el archivo no
+   permite reconstruirla para el pasado. El diagnóstico dice que cuesta poco (unos 10 MW).
+4. **REE cambió la definición de la demanda el 2025-12-11** (ver abajo). Solo hay un año de datos del régimen
+   que cuenta para la prueba prospectiva.
+5. **La meta no se rebaja**, así que el resultado honesto es "no alcanzada".
+
+## Resultado
+
+**La meta de 240 MW no se alcanza en el backtest anidado.** El mejor pipeline queda en **396,5 MW**
+(IC 95 % 382,7 a 411,0). Es −50,0 % frente a OpenSTEF por defecto y −5,9 % frente al gridfc anterior. REE
+Prevista, a horas vista, queda en 207,1 MW: gridfc pierde por 189 MW. No hay ni un solo mes de los 68 en el que
+gridfc baje de 240 MW (el mejor es 2024-11, 266 MW) ni en el que gane a la Prevista.
+
+`uv run python -m gridfc.eval --protocol nested --from 2021-04 --to 2026-11` (salida completa en
+`nested-backtest.txt`):
+
+| Modelo | MAE (MW) | IC 95 % | MAPE | gridfc menos modelo (MW) [IC 95 %] | DM | p |
+|---|---|---|---|---|---|---|
+| **gridfc (anidado)** | **396,5** | [382,7; 411,0] | 1,35 % | | | |
+| OpenSTEF por defecto | 793,0 | [752,2; 833,5] | 2,74 % | −396,4 [−433,0; −362,1] | −23,11 | 2,7e-105 |
+| gridfc anterior (80/10/10 fijo) | 421,2 | [406,4; 437,0] | 1,43 % | −24,7 [−32,9; −17,0] | −6,36 | 2,5e-10 |
+| REE Prevista (horas vista) | 207,1 | [199,4; 214,6] | 0,71 % | +189,4 [+177,2; +202,5] | +27,48 | 6,1e-142 |
+
+49.388 horas comunes de 49.681; el 28 y 29 de abril de 2025 (apagón) quedan fuera. IC por bootstrap de bloques
+semanales (2.000 réplicas, los cuatro modelos sobre las mismas semanas). Diebold-Mariano sobre la diferencia
+diaria de error absoluto, varianza de Newey-West con 7 días y corrección de Harvey-Leybourne-Newbold; DM
+negativo significa que gridfc tiene menos error.
+
+En la ventana del test de la primera fase (2025-07 a 2026-11): gridfc 438,4 [408,0; 468,6], OpenSTEF 854,7,
+gridfc anterior 480,5, REE Prevista 256,8.
+
+![Backtest anidado](results.png)
+
+### Por año, por hora y por tipo de día (MAE en MW)
+
+| Periodo | OpenSTEF | gridfc anterior | gridfc | REE Prevista |
 |---|---|---|---|---|
-| OpenSTEF por defecto (baseline, `openstef_xgboost_2016`) | 815,0 | 2,89 % | 854,7 | 2,76 % |
-| Mejor modelo (`best`) | 368,2 | 1,29 % | 480,5 | 1,54 % |
-| Cambio frente al baseline | −54,8 % | | **−43,8 %** | |
-| REE Prevista (referencia, no comparable) | 295,8 | 1,02 % | 256,8 | 0,83 % |
+| 2021 (desde abril) | 741 | 394 | 355 | 118 |
+| 2022 | 766 | 389 | 363 | 150 |
+| 2023 | 808 | 418 | 393 | 191 |
+| 2024 | 744 | 418 | 417 | 232 |
+| 2025 (hasta el 10 de diciembre) | 851 | 401 | 393 | 266 |
+| 2025-12-11 a 2026-11 (demanda con autoconsumo) | 839 | 500 | 449 | 268 |
 
-Validación: 2025-01-01 → 2025-06-30 (4.279 horas). Test: 2025-07-01 → 2026-11-30 (12.420 horas).
-El 28 y 29 de abril de 2025 quedan fuera del score.
+| Tipo de día | OpenSTEF | gridfc anterior | gridfc | REE Prevista | Horas |
+|---|---|---|---|---|---|
+| Laborable | 775 | 424 | 403 | 207 | 32.824 |
+| Fin de semana | 729 | 395 | 365 | 199 | 13.756 |
+| Festivo nacional | 1.080 | 481 | 470 | 280 | 1.152 |
+| Festivo autonómico | 1.473 | 542 | 502 | 241 | 1.416 |
+| Puente | 1.587 | 523 | 409 | 191 | 240 |
 
-![MAE mensual](results.png)
+Por hora local, gridfc va de 225 MW (04:00) a 555 MW (13:00); REE Prevista, de 100 MW a 294 MW. El error se
+concentra entre las 10:00 y las 20:00. La tabla por mes y por hora completa está en `nested-backtest.txt`.
 
-## Antes de empezar: qué creo que quieres y cómo de loco es
+## Por qué no se llega
 
-**Lo que entiendo.** Quieres saber si un previsor de demanda que se usa en operación real (OpenSTEF), puesto
-tal cual sobre la demanda peninsular española, deja mucho error sobre la mesa, y cuánto se puede recortar con
-trabajo de modelado honesto: misma hora de emisión (D-1 a las 10:00), mismos datos públicos, sin mirar el
-futuro. El problema de fondo no es "ganar a OpenSTEF", sino tener una medida fiable y un modelo cuyo número
-se pueda creer.
+- **El error es de nivel del día, y no es meteorológico.** En el test antiguo, el error medio diario del
+  gridfc anterior era de 370 MW y el de la Prevista de 96 MW. Diagnóstico con fuga (no es un modelo): dar a la
+  ridge la meteorología "perfecta" del propio día D solo baja el MAE de 395,1 a 385,0 MW (2024-07 a 2025-06).
+  El error de la temperatura nacional prevista a 48 h es de 0,55 °C en media diaria. Más modelos
+  meteorológicos o pasadas más frescas no dan más de unos 10 MW.
+- **Tres familias distintas chocan con el mismo suelo.** Ridge por hora 431, red neuronal de día entero 471,
+  LightGBM 502; la mezcla anidada, 396. Lo que queda es lo que la demanda hace entre las 10:00 de la víspera y
+  el día siguiente, y eso no está en los datos públicos a la hora de emisión.
+- **La referencia de REE juega a otra cosa.** Ve la demanda de esa misma mañana. En 2021 su MAE era de 118 MW.
 
-**Cómo de loco es.** Bastante, pero no absurdo. OpenSTEF por defecto es un previsor genérico para
-subestaciones holandesas; sobre un país entero falla en lo que es específico de España (festivos autonómicos,
-puentes, Navidad, verano). Ahí hay mucho margen. Lo difícil es el último tramo: bajar de ~1,5 % de MAPE con
-información que termina a las 10:00 de la víspera y meteorología de 48-72 h de antelación.
+## El hallazgo de datos: REE cambió la demanda el 2025-12-11
 
-**Compromisos reales que implica:**
+Releyendo los datos: desde el 11 de diciembre de 2025 la serie "Real" incluye el autoconsumo solar. "Real"
+menos "Programada" pasa ese día de unos 50 MW a entre 1.200 y 3.200 MW a mediodía, y en verano de 2026 llega a
+5.300 MW a las 13:00, con forma de campana solar y correlación de 0,9 con la radiación. La demanda de mediodía
+de 2026 es hasta un 22 % mayor que la de 2025. La Prevista de REE sigue a la serie nueva desde el primer día.
 
-1. Cuanto más fuerte sea el baseline, más cuesta el −50 %. He elegido como baseline la mejor variante de
-   OpenSTEF con hiperparámetros por defecto en validación, no la más débil.
-2. El test solo se puede mirar una vez. Si el −50 % se cumple en validación y no en test, no hay segunda
-   oportunidad sin romper el invariante. Eso es justo lo que ha pasado.
-3. La meteorología sin fuga es más vieja de lo que tendría un operador real (ver "Desviaciones").
-4. La Prevista de REE no es un rival justo: se actualiza durante el día (ver más abajo).
+Esto explica el salto de 368 a 480 MW de la primera fase: el modelo había aprendido que más sol es menos
+demanda medida, y desde ese día ya no es así (sesgo de −500 a −750 MW a mediodía entre febrero y abril de 2026).
 
-## La medida
+La corrección que funciona: la ridge parte cada columna de radiación y nubosidad en dos copias, una activa
+antes del cambio y otra después, con la misma escala, de modo que la penalización lleva los coeficientes
+nuevos hacia "sin dependencia de la radiación" hasta que hay datos. MAE en el régimen nuevo: 521 → 485 MW la
+ridge sola; 500 → 449 MW la mezcla. La fecha del cambio es conocimiento a posteriori durante los primeros días
+(el flag no tiene efecto aprendido hasta que hay datos posteriores en el entrenamiento); es legítima para la
+prueba prospectiva.
 
-```
-uv run python -m gridfc.eval --model <nombre>[,<nombre>...]     # validación
-uv run python -m gridfc.eval --model openstef_xgboost_2016,best --test   # validación + test (ejecución final)
-uv run pytest                                                   # pruebas de fuga
-uv run python -m gridfc.report                                  # results.png desde las previsiones cacheadas
-```
+## El pipeline final
 
-- Descarga y cachea en `data/` (REE por meses, Open-Meteo por meses). El límite de REE es de 744 horas por
-  petición con `time_trunc=hour`; se pagina por mes natural. La serie "Real" existe y viene a 5 minutos; el
-  objetivo es su media horaria.
-- Previsión para el día D emitida a las 10:00 (hora peninsular) de D-1, 24 valores horarios (23 o 25 en los
-  cambios de hora).
-- **Walk-forward con reentreno mensual**, igual para el baseline y para todos los modelos. El primer modelo de
-  validación se entrena con datos hasta el 2024-12-30 (último día completo ya medido cuando se emite la
-  previsión del 1 de enero). Al empezar cada mes se reentrena con todo lo medido hasta dos días antes.
-- El test está bloqueado en código: `month_preds` lanza `PermissionError` para meses de test sin `--test`.
-  Cada evaluación de test se anota en `data/test_runs.log` (tres líneas: Prevista, baseline, `best`).
+`gridfc.zoo.POOL = ["adapt_v2", "day_mlp", "gbm_reg"]`. Para cada mes M, `gridfc.nested`:
 
-## Baseline: qué significa "por defecto" aquí
+1. ajusta cada candidato con fechas hasta M-01 menos dos días y predice M;
+2. elige los pesos de la mezcla (selección hacia delante con reemplazo, minimizando MAE) con las previsiones
+   walk-forward de los propios candidatos en los L meses anteriores;
+3. elige L entre 2, 4, 8 y 12 meses según cuál habría ido mejor en los 12 meses anteriores.
 
-OpenSTEF 4.10.0 se instala y se ejecuta. No hace falta su base de datos. Uso su flujo documentado:
-`create_forecasting_workflow(ForecastingWorkflowConfig(...))`, luego `fit` y `predict`.
+Peso medio: `adapt_v2` 0,46, `day_mlp` 0,36, `gbm_reg` 0,18.
 
-Todo queda en su valor por defecto salvo lo que los datos obligan:
+- **`adapt_v2`**: ridge por hora (24 modelos, objetivo relativo a la media de D-8 a D-2, historia desde 2016
+  con vida media de 2 años, columnas solares partidas por régimen) más una corrección diaria de nivel por hora
+  aprendida de sus propios errores de D-42 a D-2.
+- **`day_mlp`**: red neuronal de día entero (una fila por día, 24 salidas, 256-128, tres semillas), con las
+  mismas features puestas hora a hora.
+- **`gbm_reg`**: LightGBM (L2, historia desde 2019) con el flag de régimen.
 
-- `model="xgboost"`. El campo es obligatorio, no tiene valor por defecto. Probé también `lgbm` y `gblinear`
-  con sus hiperparámetros por defecto; xgboost es el mejor en validación.
-- `sample_interval=1h` (el defecto es 15 min; el objetivo es horario).
-- `location`: Madrid, país `ES` (el defecto es una coordenada holandesa con festivos de Países Bajos).
-- `mlflow_storage=None` (no hay servidor de MLflow).
-- Por defecto de verdad: hiperparámetros de XGBoost (100 árboles, tasa 0,3, profundidad 6, pinball loss),
-  horizonte `PT48H` (solo usa retardos de 2 a 14 días, todos medidos antes de la emisión), `predict_history`
-  de 14 días, festivos, features cíclicas y de luz diurna, partición 85/15.
-- Entradas: carga y temperatura prevista en Madrid (misma fuente sin fuga que mi modelo).
-- Cada día se predice por separado, con la carga posterior al corte puesta a NaN y `forecast_start` igual a
-  la hora de emisión.
+## Ablación: qué se ha borrado
 
-Variantes de OpenSTEF por defecto en validación (el baseline es la mejor):
+![Ablación](ablation.png)
 
-| Variante | MAE val (MW) | MAPE val |
-|---|---|---|
-| xgboost, carga + temperatura, historia desde 2016 (**baseline final**) | 815,0 | 2,89 % |
-| xgboost, carga + temperatura, historia desde 2019 | 822,1 | 2,90 % |
-| xgboost, carga + 5 entradas meteo, desde 2021-04 | 833,3 | 2,92 % |
-| xgboost, carga + temperatura, desde 2021-04 | 843,8 | 2,96 % |
-| xgboost, solo carga | 988,4 | 3,42 % |
-| lgbm, carga + temperatura | 990,4 | 3,49 % |
-| xgboost, 5 entradas meteo, solo desde 2024-02 | 1.101,5 | 3,84 % |
-| gblinear, carga + temperatura | 1.721,8 | 6,02 % |
+Cambio del MAE anidado al quitar cada pieza (positivo: la pieza ayuda), con IC 95 %. Features, sobre la ridge
+por hora (431,0 MW sola); modelos, sobre la mezcla final (396,5 MW).
 
-El baseline cambió dos veces durante el trabajo (833,3 → 822,1 → 815,0) porque al ampliar la historia de
-entrenamiento para mi modelo se la di también a OpenSTEF, y mejoró. Las 5 entradas meteo con historia larga
-no se pueden usar: el propio `CompletenessChecker` de OpenSTEF rechaza el conjunto (completitud 0,44 < 0,5).
-
-## Mejor modelo
-
-`best` = 80 % `ridge_h16` + 10 % `gbm_blocks` + 10 % `gbm_members`.
-
-- **`ridge_h16`**: una regresión ridge por cada hora del día (24 modelos), sobre el objetivo relativo
-  (demanda dividida por la media de los días D-8 a D-2). Entrena desde 2016 con olvido exponencial
-  (vida media de 2 años). Es el salto grande: un LightGBM con las mismas features se queda en ~482 MW y la
-  ridge baja a 372 MW.
-- **Features** (las mismas para ridge y GBM, todas probadas contra fuga):
-  - demanda: misma hora local de D-2, D-3, ..., D-28; último domingo y último sábado; perfil de la madrugada
-    de D-1 (00:00-08:59) y las muestras de 5 minutos de 09:00 a 09:35; niveles por bloques de D-2, D-3, D-7;
-  - calendario: festivos nacionales y autonómicos ponderados por población, puentes, Semana Santa, posición
-    dentro de la Navidad, agosto, las cinco comunidades mayores por separado;
-  - meteo: temperatura ponderada por población en 13 ciudades, grados-día por ciudad, inercia térmica,
-    radiación, nubosidad, humedad, viento; bisagras de temperatura y cruces con día laborable.
-- **GBM**: dos LightGBM (L2) con historia desde 2019, uno con meteo multimodelo y otro con GFS como base y
-  ECMWF/ICON/ARPEGE como diferencias.
-
-### MAE por mes (MW)
-
-| Mes | `best` | OpenSTEF | REE Prevista |
+| Pieza | ΔMAE (MW) | IC 95 % | Decisión |
 |---|---|---|---|
-| 2025-01 (val) | 371 | 933 | 301 |
-| 2025-02 (val) | 262 | 567 | 271 |
-| 2025-03 (val) | 417 | 782 | 364 |
-| 2025-04 (val) | 400 | 1.039 | 317 |
-| 2025-05 (val) | 392 | 804 | 267 |
-| 2025-06 (val) | 360 | 762 | 253 |
-| 2025-07 | 579 | 1.205 | 226 |
-| 2025-08 | 425 | 982 | 225 |
-| 2025-09 | 399 | 1.109 | 218 |
-| 2025-10 | 371 | 518 | 236 |
-| 2025-11 | 387 | 654 | 241 |
-| 2025-12 | 598 | 915 | 270 |
-| 2026-01 | 475 | 982 | 299 |
-| 2026-02 | 550 | 584 | 266 |
-| 2026-03 | 582 | 730 | 298 |
-| 2026-04 | 548 | 748 | 260 |
-| 2026-05 | 383 | 539 | 254 |
-| 2026-06 | 369 | 788 | 257 |
-| 2026-07 | 464 | 1.259 | 255 |
-| 2026-08 | 530 | 891 | 267 |
-| 2026-09 | 526 | 983 | 246 |
-| 2026-10 | 469 | 787 | 261 |
-| 2026-11 | 514 | 828 | 286 |
+| Festivos autonómicos, puentes, Semana Santa | +128,7 | [109,2; 149,7] | se queda |
+| Todo lo medido en D-1 (madrugada y 09:00-09:35) | +40,4 | [33,4; 48,3] | se queda |
+| Muestras de 5 minutos 09:00-09:35 de D-1 | +13,2 | [9,1; 17,6] | se queda |
+| Historia 2016-2018 | +8,2 | [5,0; 11,5] | se queda |
+| Bloque de régimen (autoconsumo) | +6,2 | [1,3; 11,8] | se queda |
+| ECMWF, ICON y ARPEGE además de GFS | +5,0 | [1,4; 8,8] | se queda |
+| Radiación, nubes, humedad, viento, lluvia | +4,5 | [−0,5; 9,8] | se queda (el IC toca 0; sostiene el bloque de régimen) |
+| Perfil del mismo día un año antes | +1,2 | [0,1; 2,3] | se queda |
+| Último domingo y último sábado | +0,7 | [−2,0; 3,3] | **borrado** |
+| Meteo de última pasada de los días de retardo | −0,4 | [−0,8; 0,1] | **borrado** |
+| Niveles por bloques del día | −0,8 | [−3,1; 1,3] | **borrado** |
+| Modelo `adapt_v2` | +34,2 | [27,5; 41,9] | se queda |
+| Modelo `day_mlp` | +15,7 | [9,7; 21,6] | se queda |
+| Modelo `gbm_reg` | +7,8 | [4,5; 11,2] | se queda |
 
-**Por qué el test queda por debajo de la validación.** Mi modelo empeora de 368 a 480 MW mientras que el
-baseline apenas se mueve (815 → 855). Los peores meses relativos son febrero-abril de 2026, donde `best`
-ronda los 550-580 MW y OpenSTEF 584-748. No he investigado la causa porque hacerlo sería ajustar sobre test.
-Dos explicaciones posibles, sin comprobar: sobreajuste a la validación (elegí unas 45 variantes mirando solo
-seis meses) y deriva de la demanda en 2026 que la ridge con olvido de 2 años sigue peor.
+También borrados de la mezcla: la ridge sin corrección online (+0,3 MW [−1,1; 1,6] en la mezcla de cuatro),
+los dos LightGBM antiguos (`gbm_blocks`, `gbm_members`: la mezcla de ocho da 397,1 frente a 397,3 con cuatro) y
+`ridge_h16`. Descartados antes de entrar: memoria corta (446 y 471 MW), corrección online con radiación (440),
+ridge de día entero (peor que la ridge por hora en la criba). Las tres piezas borradas de la ridge siguen en
+las features de `day_mlp` y `gbm_reg`; no he repetido la ablación sobre esos dos modelos. Los 88 intentos
+están en `experiments.tsv`.
 
 ## Invariante de cero fuga
 
-Reglas, con su comprobación:
+`uv run pytest`: **46 pruebas; 45 pasan y 1 se salta** (la comparación meteo en vivo frente al archivo, que
+no tiene aún ninguna instantánea con 4 días). Las 27 originales siguen pasando sin tocarlas. Las 19 nuevas
+(`tests/test_nested_live.py`) cubren:
 
-- **Demanda**: valores horarios solo de horas que empiezan a las 08:00 de D-1 o antes; más las muestras de
-  5 minutos de 09:00 a 09:35 de D-1. Medí la latencia de publicación en la API en vivo (2026-12-12, 16:37):
-  la última muestra era la de las 16:20, actualizada a las 16:27. La de las 09:35 está publicada a las 10:00.
-- **Meteo**: solo previsiones archivadas con 48 h de antelación (`*_previous_day2` de la Previous Runs API
-  de Open-Meteo), con hora de validez dentro de D o anterior. Nunca reanálisis.
-- **Meteo "tipo observación"** (serie cosida de las últimas pasadas, antelación 0-6 h): solo para horas de
-  validez al menos 8 h anteriores a la emisión, es decir, para interpretar los días de los retardos.
-- **Prevista y Programada de REE**: nunca son entrada.
-- **Entrenamiento**: el modelo que se usa desde el día 1 de un mes se ajusta con fechas hasta dos días antes.
+- los pesos y la ventana de un mes no cambian si se corrompe toda la demanda medida desde dos días antes de ese mes;
+- un pool de un solo candidato reproduce su walk-forward exacto;
+- features con flag de régimen, los tres modelos del pool y la corrección online dan lo mismo con el futuro corrompido;
+- **`gridfc.live`**: la previsión de un día reproducido desde la caché es idéntica cuando todo dato con marca
+  posterior a la hora de emisión es basura (demanda, Prevista y Programada enteras, meteo posterior a D, meteo
+  de última pasada posterior a la emisión menos 8 h). Si `live` leyera algo posterior, la previsión se movería
+  y la prueba fallaría;
+- `audit_asof`, que `live` ejecuta sobre cada conjunto de datos, lanza `LeakError` ante cualquiera de esos datos;
+- ejecutar `live` tarde no le da datos más nuevos; `live` reproduce la previsión del backtest del mismo día; una
+  previsión emitida no se sobrescribe.
 
-`tests/test_leakage.py`: **27 pruebas, todas pasan** (ejecutadas antes de la evaluación de test; el código de
-modelos no cambió después). El método es corromper todo lo que las reglas prohíben (demanda posterior al
-corte, meteo posterior a D, Prevista entera, muestras de 5 minutos del propio D) y exigir que las features y
-las previsiones de D salgan idénticas. Cubre:
+### Antigüedad de la meteorología: comprobación empírica
 
-- las features en 7 fechas, incluidos cambios de hora y festivos, y todas las configuraciones usadas;
-- ajuste más previsión de extremo a extremo para las cuatro configuraciones del modelo final y para OpenSTEF;
-- que el detector salta de verdad con un retardo de 24 h sin corte;
-- la ventana de 5 minutos (termina en 09:35), el bloqueo del test y la exclusión del apagón.
+Pregunta: ¿`previous_day2` del archivo es lo mismo que habrá en vivo a las 10:00 de D-1?
 
-## Desviaciones del encargo
+Comprobación hecha el 2026-12-12 con `uv run python -m gridfc.wxcheck`: la Single Runs API de Open-Meteo sirve
+cada pasada reciente tal como se emitió; comparé, en tres ciudades y cinco días, el valor de
+`temperature_2m_previous_dayN` en la hora T con la pasada iniciada en floor_6h(T − 24 h × N).
 
-1. **Previous Runs API en lugar de Historical Forecast API.** La Historical Forecast API cose las primeras
-   horas de cada pasada, así que su valor para el día D se emitió durante el propio D: usarla como entrada
-   sería fuga. La Previous Runs API es el archivo de previsiones de Open-Meteo con antelación conocida. El
-   coste es que la meteo tiene 48-72 h de antelación; un operador real tendría la pasada de las 00Z de D-1,
-   un día más fresca. La Single Runs API, que permitiría elegir esa pasada, no conserva pasadas antiguas.
-2. **Hasta dónde llega el archivo de previsiones.** GFS a 48 h: temperatura desde 2021-04, con un hueco del
-   2023-12-30 al 2024-01-20; el resto de variables solo desde 2024-01-20. ECMWF, ICON y ARPEGE desde
-   2024-02. JMA es el único con temperatura a 48 h desde 2016, y es lo que uso antes de 2021-04 y en el
-   hueco. Radiación y nubosidad antes de 2024 quedan como dato ausente. No se ha rellenado con reanálisis.
-3. **Reentreno mensual en walk-forward** en vez de un único entrenamiento hasta 2024-12-31. El encargo pide
-   walk-forward; lo aplico por igual al baseline.
-4. **Historia de entrenamiento 2016-2018 de otra fuente de REE.** El widget `demanda-tiempo-real` de apidatos
-   devuelve 502 antes de 2019. Para entrenar (nunca para puntuar) uso el servicio público sin token que hay
-   detrás de demanda.ree.es. Esa serie va un 5,4 % por debajo de la de apidatos, de forma estable; la
-   reescalo con el cociente por hora del día estimado en el solape de enero-marzo de 2019. Aporta poco
-   (375 → 372 MW en validación). El baseline recibe la misma historia.
+- **GFS: coincide en el 100 % de las horas** (309 de 309 para N = 2, con seis días), y para horas futuras
+  coincide con la pasada más reciente que existía. `previous_day2` en T es la pasada de floor_6h(T − 48 h): para
+  cualquier hora del día D, una pasada del día D-2 a las 18Z o anterior, publicada mucho antes de las 10:00 de
+  D-1. Lo que `live` descarga a las 09:50 es lo que el archivo devuelve después.
+- **ICON: coincide en el 100 %** para N ≥ 1.
+- **ECMWF IFS 0,25°: coincide en las horas nativas (cada 3 h) y no en las interpoladas** (156 de 282). Las
+  horas interpoladas mezclan con el valor de 3 horas después, que puede venir de la pasada siguiente. En
+  invierno, la hora 23:00 local de D puede incorporar la pasada de las 00Z de D-1, que se publica hacia las
+  07:00-08:00 UTC: antes de la emisión, pero con poco margen.
+- **ARPEGE/AROME (`meteofrance_seamless`): no coincide con la regla de 6 h para N = 2** (233 de 423). Usa
+  pasadas más frecuentes; no he podido establecer cuál.
 
-## Sobre la Prevista de REE
+Conclusión: para GFS e ICON el supuesto de la primera fase queda verificado. Para ECMWF y ARPEGE (5,0 MW de
+aportación en la ablación) queda una duda acotada que la comprobación diaria resolverá: `live` guarda cada día
+la meteo descargada (`live/weather/`) y `--score` la compara con el archivo a los 4 días. Si no coinciden, se
+quitan esas dos fuentes y se recalcula.
 
-No es una previsión del día siguiente. El 2026-12-12 a las 16:37 la API solo tenía Prevista hasta las 02:55
-del día 13, actualizada cinco minutos antes. Es una previsión a unas horas vista que se refresca de forma
-continua. Sus 257 MW de test son una referencia de lo que se consigue con horizonte corto, no un rival.
+## Prueba prospectiva
 
-## Intentos
+**Pendiente: cero días puntuados.** Regla, métrica y periodo en `PREREG.md` (commit anterior al primer día).
 
-53 filas en `experiments.tsv` (idea, MAE y MAPE de validación, decisión). Resumen del camino:
+```
+./install-cron.sh                          # instala la tarea: 09:25 --prepare, 09:50 emisión, Europe/Madrid
+uv run python -m gridfc.live --score       # puntúa lo emitido y compara la meteo en vivo con el archivo
+./install-cron.sh --remove
+```
 
-| Paso | MAE val (MW) |
-|---|---|
-| LightGBM solo con retardos | 948,6 |
-| + objetivo relativo, festivos nacionales y autonómicos | 818,6 |
-| + madrugada de D-1 | 779,2 |
-| + temperatura (Madrid 645,6; ponderada por población 641,2; multimodelo 649,7) | 641,2 |
-| + grados-día, ciudades, radiación, nubosidad, humedad, viento | 553,9 |
-| + retardos por hora local, pérdida L2, último domingo/sábado | 521,5 |
-| + historia desde 2019 | 489,6 |
-| + muestras 09:00-09:35, bloques, modelos meteo como diferencias | ~482 |
-| Corrección de sesgo con los errores propios pasados | 476,6 |
-| **Ridge por hora** (cambio radical de modelo) | 414,0 |
-| + olvido exponencial, alpha menor | 406,9 |
-| + bisagras de temperatura y pesos de los retardos por día de la semana | 390,2 |
-| + cruces retardo × grados-día y delta de temperatura × laborable | 375,2 |
-| + historia 2016-2018 | 372,2 |
-| **Mezcla final 80/10/10** | **368,2** |
+Esta máquina no tiene `crontab`; `install-cron.sh` lo usa si existe y, si no, instala el mismo horario como
+temporizador de usuario de systemd. A las 09:25 `--prepare` ajusta los modelos del mes (unos 2,5 minutos el
+primer día, luego nada) y a las 09:50 la emisión tarda unos 40 segundos.
 
-Descartados: pesos por recencia en GBM (584,1), entrenar solo desde 2024 (729,4), pérdida L1 con historia
-larga (501,7), excluir el confinamiento (490,2), tendencia temporal (484,3), GBM sobre los residuos de la
-ridge (405,2), corrección de sesgo sobre la ridge (384,8), tercera capa de cruces (375,4).
+Ensayo en seco del 2026-12-12 (`live/dry-run/2026-12-13.csv`, emitido a las 21:24, marcado `late`, datos
+cortados a las 10:00): media 29.417 MW, punta 34.654 MW, pesos `adapt_v2` 0,525, `day_mlp` 0,25, `gbm_reg` 0,225.
+`live/dry-run/` no se puntúa.
 
-Un diagnóstico útil: sustituir la previsión meteo de 48 h por meteo "tipo observación" del propio día D (con
-fuga, solo como prueba) no mejora nada (491 frente a 493 MW con GBM). La antelación de la meteo no es el
-cuello de botella con estas features.
+## Cómo se trabajó
+
+No lancé los tres agentes en paralelo. El cuello de botella era el cómputo (cada candidato son 80 ajustes
+mensuales y el backtest ya ocupaba los 8 hilos que me di de los 12 de la máquina), el paquete son unas 2.900
+líneas con las rutas de fuga cruzando todos los módulos, y tres agentes editándolo a la vez habrían competido
+por CPU y por los mismos ficheros. La auditoría de fuga por otro modelo queda para antes de instalar la tarea.
 
 ## Lo que no pude hacer o comprobar
 
-- **El −50 % en test.** Queda en −43,8 %. Para seguir iterando con garantías haría falta un periodo de test
-  nuevo que nadie haya mirado, o aceptar que el test actual pasa a ser validación.
-- **La semántica exacta de `previous_day2`.** Asumo que es la previsión disponible al menos 48 h antes de la
-  hora de validez, que es lo que dice la documentación de Open-Meteo. No he podido verificarlo contra
-  pasadas concretas.
-- **La latencia de publicación de REE** la medí una sola vez, hoy. No sé si era la misma en 2025.
-- **El origen del 5,4 %** entre la serie antigua de REE y la de apidatos. Solo afecta a datos de
-  entrenamiento de 2016-2018.
-- **Festivos locales** (San Isidro, La Mercè): la librería `holidays` solo da los autonómicos.
-- `--fresh` no recalcula los miembros de una mezcla; para eso hay que borrar `data/preds/<miembro>/`.
+- **La meta.** 396,5 MW frente a 240 MW. No veo camino con datos públicos sin token a las 10:00 de D-1.
+- **La prueba prospectiva**: no ha empezado.
+- **La comparación meteo en vivo frente al archivo** con instantáneas reales: la primera será comparable 4 días
+  después de la primera emisión. Lo verificado hoy es la regla de pasadas con la Single Runs API.
+- **Qué pasada usa `previous_day2` en ARPEGE/AROME**, y el margen de publicación de la pasada 00Z de ECMWF.
+- **El origen oficial del cambio del 2025-12-11.** Lo infiero de los datos; no he buscado la nota de REE.
+- **No explorado**: demanda por comunidad, festivos locales (San Isidro, La Mercè), previsión probabilística,
+  capacidad instalada de autoconsumo como dato externo, convertir la historia anterior a la definición nueva.
+- **La latencia de REE a las 09:50.** La muestra de las 09:35 puede no estar publicada; la feature admite 6 de
+  las 8 muestras, así que en vivo puede promediar 7 donde el backtest promedia 8.
+- **La suite tarda unos 15 minutos**, casi todo en reproducir `live` con el pool real.
+- `RESULTS-fase1.md` conserva el informe de la primera fase.

@@ -38,7 +38,7 @@ def backtest():
     for c in ("openstef", "gridfc_old", "ree_prevista", "gridfc"):
         a1.plot(x, mon[c], color=COLOR[c], lw=2, label=f"{LABEL[c]}: {df[c].sub(df['y']).abs().mean():.0f} MW")
     a1.axhline(240, color=INK, lw=1, ls=(0, (4, 3)))
-    a1.annotate("meta 240 MW", (x[0], 240), xytext=(0, 4), textcoords="offset points", fontsize=9, color=INK)
+    a1.annotate("meta 240 MW", (x[0], 240), xytext=(0, -12), textcoords="offset points", fontsize=9, color=INK)
     a1.axvline(pd.Timestamp("2025-12-11"), color=MUTED, lw=1, ls=":")
     a1.annotate("REE incluye el autoconsumo\nen la demanda (2025-12-11)", (pd.Timestamp("2025-12-11"), mon.values.max()),
                 xytext=(-6, -4), textcoords="offset points", ha="right", va="top", fontsize=8.5, color=MUTED)
@@ -64,7 +64,7 @@ def ablation():
         ax.plot([lo, hi], [r.get_y() + r.get_height() / 2] * 2, color=INK, lw=1.2)
         ax.annotate(f"{v:+.1f}", (max(hi, v), r.get_y() + r.get_height() / 2), xytext=(5, 0), textcoords="offset points",
                     va="center", fontsize=9, color=INK)
-    _style(ax, "Ablación: cambio del MAE anidado al quitar cada pieza (MW; positivo = la pieza ayuda)")
+    _style(ax, "ΔMAE anidado al quitar cada pieza (positivo: ayuda)")
     ax.grid(axis="x", color=GRID, lw=0.8); ax.grid(axis="y", visible=False)
     ax.set_xlabel("ΔMAE (MW), con IC 95 % por bootstrap de bloques semanales", color=MUTED, fontsize=9)
     ax.margins(x=0.12)

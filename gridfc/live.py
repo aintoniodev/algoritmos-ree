@@ -1,7 +1,7 @@
 """Prospective test.
 
     uv run python -m gridfc.live              issue tomorrow's forecast, write live/YYYY-MM-DD.csv, commit and push
-    uv run python -m gridfc.live --dry-run    same, but nothing is committed or pushed
+    uv run python -m gridfc.live --dry-run    same, but written to live/dry-run/ and not committed or pushed
     uv run python -m gridfc.live --prepare    warm the caches (downloads, past months of the candidates); writes nothing
     uv run python -m gridfc.live --score      score every issued forecast against REE's measured demand
 
@@ -85,11 +85,12 @@ def weather_snapshot(ds, target) -> pd.DataFrame:
     return pd.concat([a, b], axis=1).sort_index()
 
 
-def write_forecast(out: pd.DataFrame, wx: pd.DataFrame, meta: dict, issued_at: pd.Timestamp) -> list:
-    LIVE.mkdir(exist_ok=True)
-    (LIVE / "weather").mkdir(exist_ok=True)
-    f, g = LIVE / f"{meta['target_day']}.csv", LIVE / "weather" / f"{meta['target_day']}.csv"
-    if f.exists():
+def write_forecast(out: pd.DataFrame, wx: pd.DataFrame, meta: dict, issued_at: pd.Timestamp, dry=False) -> list:
+    """Dry runs go to live/dry-run/, which is never scored."""
+    base = LIVE / "dry-run" if dry else LIVE
+    (base / "weather").mkdir(parents=True, exist_ok=True)
+    f, g = base / f"{meta['target_day']}.csv", base / "weather" / f"{meta['target_day']}.csv"
+    if f.exists() and not dry:
         raise FileExistsError(f"{f} already exists: an issued forecast is never overwritten")
     head = [f"# gridfc day-ahead forecast of Spanish peninsular demand (MW, hourly means)",
             f"# issued_at: {issued_at.tz_convert(TZ).isoformat()}",
@@ -249,7 +250,7 @@ def main():
     if meta["late"]:
         print(f"WARNING: issued after the nominal issue time {meta['nominal_issue']}; kept on record, excluded from the score",
               file=sys.stderr)
-    files = write_forecast(out, wx, meta, pd.Timestamp.now(TZ))
+    files = write_forecast(out, wx, meta, pd.Timestamp.now(TZ), dry=a.dry_run)
     if a.dry_run:
         print("dry run: wrote", ", ".join(str(f.relative_to(ROOT)) for f in files), "(not committed)")
         return

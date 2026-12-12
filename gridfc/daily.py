@@ -1,4 +1,4 @@
-"""Whole-day models: one row per target day, 24 outputs (the relative profile of D).
+"""Whole-day neural network: one row per target day, 24 outputs (the relative profile of D).
 
 A different view of the same leak-tested feature frame (gridfc.features): the hourly columns of the 24 rows of
 day D are laid side by side, so each output hour can read the full profile of D-2 / D-7 and the 24 forecast
@@ -48,8 +48,8 @@ def day_frame(X: pd.DataFrame):
 
 
 class DayModel(Model):
-    def __init__(self, cfg, kind="ridge", alpha=30.0, train_start="2016-02-01", halflife_days=730, seeds=(0, 1, 2), hidden=(256, 128)):
-        self.cfg, self.kind, self.alpha, self.train_start, self.hl = cfg, kind, alpha, train_start, halflife_days
+    def __init__(self, cfg, alpha=1.0, train_start="2016-02-01", halflife_days=730, seeds=(0, 1, 2), hidden=(256, 128)):
+        self.cfg, self.alpha, self.train_start, self.hl = cfg, alpha, train_start, halflife_days
         self.seeds, self.hidden = seeds, hidden
 
     def _frames(self, ds):
@@ -69,11 +69,7 @@ class DayModel(Model):
         Yt = Y[m].values
         self.ymu = Yt.mean(axis=0)
         w = 0.5 ** ((pd.Timestamp(train_end) - tr.index).days.values / self.hl) if self.hl else np.ones(len(tr))
-        if self.kind == "ridge":
-            from sklearn.linear_model import Ridge
-            self.models = [Ridge(alpha=self.alpha).fit(A, Yt - self.ymu, sample_weight=w)]
-        else:
-            self.models = [_fit_mlp(A, Yt - self.ymu, w, self.hidden, self.alpha, s) for s in self.seeds]
+        self.models = [_fit_mlp(A, Yt - self.ymu, w, self.hidden, self.alpha, s) for s in self.seeds]
         return self
 
     def predict(self, ds, days):
@@ -81,7 +77,7 @@ class DayModel(Model):
         m = X["date"].isin(days).values
         dd = pd.to_datetime(X["date"].values[m])
         A = ((Z.reindex(dd.unique()) - self.mu) / self.sd).fillna(0.0).clip(-8, 8)
-        P = np.mean([mdl.predict(A.values) for mdl in self.models], axis=0) * (1.0 if self.kind == "ridge" else 0.01) + self.ymu
+        P = np.mean([mdl.predict(A.values) for mdl in self.models], axis=0) * 0.01 + self.ymu
         P = pd.DataFrame(P, index=A.index, columns=range(24))
         rel = P.values[A.index.get_indexer(dd), X["hour"].values[m]]
         return pd.Series(rel * X["ref"].values[m], index=X.index[m])

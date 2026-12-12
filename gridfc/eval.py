@@ -46,13 +46,36 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
     if hasattr(mdl, "predict_month"):          # combiners built on other models' cached forecasts
         p = mdl.predict_month(ds, month, allow_test)
     else:
-        mdl.fit(ds, first - dt.timedelta(days=REFIT_LAG_DAYS))
+        mdl = _fit(name, month, mdl, ds, first - dt.timedelta(days=REFIT_LAG_DAYS), reuse=live)
         p = mdl.predict(ds, days_in(ds, first, last if LIVE_MONTH is not None else min(last, TEST_END)))
     p = p.rename("p")
     if not live:
         f.parent.mkdir(parents=True, exist_ok=True)
         p.to_frame().to_parquet(f)
     return p
+
+
+def _fit(name, month, mdl, ds, train_end, reuse):
+    """Fit; in live operation the fitted model of the running month is kept on disk.  The fit only reads dates
+    <= first day of the month minus 2 days, so it is the same on every day of the month: `--prepare` pays for
+    it once and the 09:50 run only predicts.  Never reused in tests (GRIDFC_OFFLINE)."""
+    import os
+    import pickle
+    f = ROOT / "data" / "live_models" / f"{name}_{month}.pkl"
+    if reuse and not os.environ.get("GRIDFC_OFFLINE"):
+        if f.exists():
+            try:
+                return pickle.loads(f.read_bytes())
+            except Exception:
+                pass
+        mdl.fit(ds, train_end)
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(pickle.dumps(mdl))
+        except Exception:
+            f.unlink(missing_ok=True)
+        return mdl
+    return mdl.fit(ds, train_end)
 
 
 def split_preds(name, split, ds, allow_test=False, use_cache=True, verbose=False) -> pd.Series:
