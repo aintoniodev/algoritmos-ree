@@ -270,9 +270,9 @@ class OnlineAdapter(Model):
         rr = (y / p - 1.0).clip(-0.3, 0.3).values
         C = X[list(self.cov)].astype(float).values if self.cov else np.zeros((len(p), 0))
         hour, day = X["hour"].values, pd.to_datetime(X["date"].values)
-        out = p.copy()
+        out = p.values.copy()
         for d in pd.date_range(month.start_time, month.end_time.normalize(), freq="D"):
-            age = (d - day).days.values if hasattr((d - day).days, "values") else np.asarray((d - day).days)
+            age = np.asarray((d - day).days)
             hist = (age >= 2) & (age <= self.window) & np.isfinite(rr)
             w_all = 0.5 ** (age / self.hl)
             for h in np.unique(hour[day == d]):
@@ -292,8 +292,9 @@ class OnlineAdapter(Model):
                     corr = b0 + Zp @ beta
                 else:
                     corr = np.full(te.sum(), b0)
-                out.values[te] = p.values[te] / (1.0 + self.shrink * np.clip(corr, -self.clip, self.clip))
-        return out[(day >= month.start_time) & (day <= month.end_time)]
+                out[te] = p.values[te] * (1.0 + self.shrink * np.clip(corr, -self.clip, self.clip))
+        keep = np.asarray((day >= month.start_time) & (day <= month.end_time))
+        return pd.Series(out[keep], index=p.index[keep])
 
 
 register("ree_prevista", ReePrevista)

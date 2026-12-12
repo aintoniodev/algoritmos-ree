@@ -182,8 +182,6 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
             F[f"evr_m{k}"] = F[f"blk_eve_m{k}"] / F[f"blk_mpeak_m{k}"]
     if cfg.regime:
         F["regime"] = (D >= SELF_CONSUMPTION_SINCE).astype(float)
-        for k in (2, 7):      # the lag day was still measured with the old definition
-            F[f"regime_gap_m{k}"] = F["regime"] - ((D - pd.Timedelta(days=k)) >= SELF_CONSUMPTION_SINCE).astype(float)
     if cfg.trend:
         F["t_years"] = ((D - pd.Timestamp("2019-01-01")).days / 365.25).values
 

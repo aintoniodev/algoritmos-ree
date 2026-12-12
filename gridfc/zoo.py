@@ -95,5 +95,36 @@ register("adapt_ridge", lambda: OnlineAdapter("ridge_h16", B1))                 
 register("adapt_ridge_b", lambda: OnlineAdapter("ridge_h16", B1, cov=()))                     # level only (per hour)
 register("adapt_reg", lambda: OnlineAdapter("ridge_reg", R1))
 
+register("adapt_reg_b", lambda: OnlineAdapter("ridge_reg", R1, cov=()))
+register("gbm_reg", lambda: GBM(R1, params=L2, **H19))                                        # trees can split on the regime flag
+
+# ---- ablations of the per-hour ridge (ridge_reg): each drops one block of features / one data source
+_A = lambda cfg, **kw: (lambda: HourRidge(cfg, halflife_days=730, **{**_RK, **kw}))
+register("abl_no_m9", _A(R1.but(m9=False)))                       # 5-minute samples 09:00-09:35 of D-1
+register("abl_no_morning", _A(R1.but(m9=False, morning=False)))   # everything measured on D-1
+register("abl_gfs_only", _A(R1.but(temp="gfs")))                  # no ECMWF / ICON / ARPEGE
+register("abl_no_wx_extra", _A(R1.but(wx_extra=False)))           # no radiation, cloud, humidity, wind, precipitation
+register("abl_no_blocks", _A(R1.but(blocks=False)))               # no night / peak / midday / evening levels
+register("abl_no_regional", _A(R1.but(holidays="national")))      # national holidays only
+register("abl_no_obs", _A(B1.but(regime=True)))                   # no latest-run weather of the lag days
+register("abl_h19", _A(R1, train_start="2019-02-01"))             # no 2016-2018 legacy history
+register("abl_no_yearly", _A(R1.but(yearly=False)))               # no same-weekday-last-year profile
+register("abl_no_simday", _A(R1.but(similar_day=False)))          # no last Sunday / Saturday lags
+
+ABLATION_REF = "ridge_reg"
+ABLATIONS = {"abl_no_m9": "muestras de 5 min 09:00-09:35 de D-1", "abl_no_morning": "todo lo medido en D-1 (madrugada + 09:00-09:35)",
+             "abl_gfs_only": "ECMWF / ICON / ARPEGE (queda solo GFS)", "abl_no_wx_extra": "radiación, nubes, humedad, viento, lluvia",
+             "abl_no_blocks": "niveles por bloques del día", "abl_no_regional": "festivos autonómicos, puentes, Semana Santa",
+             "abl_no_obs": "meteo de última pasada de los días de retardo", "abl_h19": "historia 2016-2018",
+             "abl_no_yearly": "perfil del mismo día un año antes", "abl_no_simday": "último domingo / sábado",
+             "ridge_h16": "bloque de régimen (autoconsumo desde 2025-12-11)"}
+
+from .daily import DayModel  # noqa: E402
+register("day_ridge", lambda: DayModel(R1, "ridge", alpha=30.0))                              # whole-day ridge, cross-hour inputs
+register("day_ridge_a100", lambda: DayModel(R1, "ridge", alpha=100.0))
+register("day_ridge_a3", lambda: DayModel(R1, "ridge", alpha=3.0))
+register("day_ridge_a10", lambda: DayModel(R1, "ridge", alpha=10.0))
+register("day_mlp", lambda: DayModel(R1, "mlp", alpha=1.0))                                   # neural network (3 seeds)
+
 # Candidates of the nested protocol (gridfc.nested): the weights of every month are fitted on earlier months only.
-POOL = ["best"]
+POOL = ["ridge_reg", "adapt_reg_b", "day_mlp", "gbm_reg"]

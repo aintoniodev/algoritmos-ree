@@ -29,6 +29,26 @@ RICH_NUM = ["lag_96", "lag_120", "lag_144", "lag_192", "lag_504", "lag_672", "mo
             "t_spread", "ref_yoy"]
 
 
+NEW_ONLY = ("dsw_obs_m2", "dsw_obs_m7")
+
+
+def split_by_regime(A: np.ndarray, cols: list, regime: np.ndarray) -> np.ndarray:
+    """REE's "Real" includes the self-consumed solar from SELF_CONSUMPTION_SINCE on.  Before that date radiation
+    LOWERED the measured demand (behind-the-meter solar); afterwards it does not.  Every (already standardised)
+    radiation / cloud column is split in two: one that is zero in the new regime and one that is zero in the old
+    one.  Both keep the scale of the original column, so the ridge penalty shrinks the new coefficients towards
+    "no dependence on radiation" until enough data says otherwise.  Seasonal interactions get no new copy: a few
+    months of the new regime cannot identify them."""
+    r = regime > 0
+    solar = [i for i, c in enumerate(cols) if c.split("_")[0] in ("sw", "cc", "dsw") or c == "has_sw"]
+    new = [i for i in solar if not cols[i].endswith(("_x_s1", "_x_c1"))]
+    out = A.copy()
+    out[np.ix_(r, solar)] = 0.0
+    old_zero = [i for i in solar if cols[i] in NEW_ONLY]
+    out[:, old_zero] = 0.0
+    return np.hstack([out, np.where(r[:, None], A[:, new], 0.0)])
+
+
 def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
     cols = [c for c in NUM + (RICH_NUM if rich else []) if c in X]
     Z = X[cols].astype(float).copy()
@@ -62,9 +82,11 @@ def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
         # piecewise-linear temperature response (hinges) on the hourly and the daily-mean national temperature
         for c in ("temp", "temp_dmean", "temp_ma72"):
             for k in (6, 10, 14, 18, 22, 26, 30):
-                Z[f"{c}_h{k}"] = (X[c].astype(float) - k).clip(lower=0)
+                if c in X:
+                    Z[f"{c}_h{k}"] = (X[c].astype(float) - k).clip(lower=0)
         for c in ("temp_h18", "temp_h22", "temp_h26", "temp_dmean_h22", "temp_dmean_h26"):
-            Z[c + "_x_wd"] = Z[c] * wd
+            if c in Z:
+                Z[c + "_x_wd"] = Z[c] * wd
         # weekday-specific weights of the main demand lags (Monday leans on D-7, Tue-Fri on D-2 and the D-1 morning)
         for c in ("lag_48", "lag_168", "mor_mean", "m9", "lag_sun", "lag_sat", "dmean_m2", "lag_wk_mean"):
             if c in Z:
@@ -73,13 +95,16 @@ def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
     if rich >= 2:
         for c in ("lag_48", "lag_168", "mor_mean", "m9"):
             for b in ("hdd_d", "cdd_d"):
-                Z[f"{c}_x_{b}"] = Z[c] * Z[b]
+                if c in Z and b in Z:
+                    Z[f"{c}_x_{b}"] = Z[c] * Z[b]
         for b in ("hdd_d_dlt7", "cdd_d_dlt7", "hdd_d_dlt2", "cdd_d_dlt2", "temp_dlt_ref"):
-            Z[b + "_x_wd"] = Z[b] * wd
-            Z[b + "_x_aug"] = Z[b] * X["august"].astype(float).values
-        m = X["doy"].values
+            if b in Z:
+                Z[b + "_x_wd"] = Z[b] * wd
+                if "august" in X:
+                    Z[b + "_x_aug"] = Z[b] * X["august"].astype(float).values
         for b in ("sw", "sw_dlt7", "cc"):
-            Z[b + "_x_s1"], Z[b + "_x_c1"] = Z[b] * Z["doy_sin"], Z[b] * Z["doy_cos"]
+            if b in Z:
+                Z[b + "_x_s1"], Z[b + "_x_c1"] = Z[b] * Z["doy_sin"], Z[b] * Z["doy_cos"]
     if rich >= 3:
         ty = ((pd.to_datetime(X["date"]) - pd.Timestamp("2019-01-01")).dt.days / 365.25).values
         for b in ("sw", "sw_d", "sw_dlt7", "cc"):          # behind-the-meter solar keeps growing
@@ -91,22 +116,9 @@ def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
             Z[f"lag_24_x_dow{d}"] = Z["lag_24"] * Z[f"dow_{d}"]
             Z[f"blk_midday_m2_x_dow{d}"] = Z["blk_midday_m2"] * Z[f"dow_{d}"]
     if "regime" in X:
-        # After the definition change the target carries the self-consumed solar: a seasonal bell at this hour
-        # that scales with radiation.  Before it, radiation lowered the measured demand instead.
-        r = X["regime"].astype(float).values
-        Z["regime"] = r
-        for c in ("doy_sin", "doy_cos", "doy_s2", "doy_c2", "sw", "sw_d", "cc", "sw_dlt7", "dsw_obs_m2", "dsw_obs_m7",
-                  "dswd_obs_ref", "dccd_obs_ref"):
-            src = Z[c] if c in Z else (X[c].astype(float) if c in X else None)
-            if src is not None:
-                Z[f"regime_x_{c}"] = r * src.fillna(0.0).values
-        for c in ("sw", "sw_d"):
-            if c in Z:
-                Z[f"regime_x_{c}_s1"], Z[f"regime_x_{c}_c1"] = r * Z[c].fillna(0.0) * Z["doy_sin"], r * Z[c].fillna(0.0) * Z["doy_cos"]
-        for k in (2, 7):
-            g = X[f"regime_gap_m{k}"].astype(float).values
-            Z[f"regime_gap_m{k}"] = g
-            Z[f"regime_gap_m{k}_x_sw"] = g * X["sw"].astype(float).fillna(0.0).values if "sw" in X else 0.0
+        for c in NEW_ONLY:      # forecast radiation of D minus the latest-run radiation of the lag day
+            if c in X:
+                Z[c] = X[c].astype(float)
     return Z
 
 
@@ -127,7 +139,7 @@ class HourRidge(Model):
              & X["ref"].notna() & X["lag_48"].notna()).values
         tr = Z[m]
         self.mu, self.sd = tr.mean(), tr.std().replace(0, 1.0).fillna(1.0)
-        A = ((tr - self.mu) / self.sd).fillna(0.0).clip(-8, 8)
+        A = self._matrix(Z[m], X[m])
         y = (X["y"] / X["ref"])[m]
         hr = X["hour"].values[m]
         w = None
@@ -137,19 +149,23 @@ class HourRidge(Model):
         self.models = {}
         for h in range(24):
             k = hr == h
-            self.models[h] = Ridge(alpha=self.alpha).fit(A.values[k], y.values[k], sample_weight=None if w is None else w[k])
+            self.models[h] = Ridge(alpha=self.alpha).fit(A[k], y.values[k], sample_weight=None if w is None else w[k])
         return self
+
+    def _matrix(self, Z, X) -> np.ndarray:
+        A = ((Z - self.mu) / self.sd).fillna(0.0).clip(-8, 8).values
+        return split_by_regime(A, list(Z.columns), X["regime"].values) if "regime" in X else A
 
     def predict(self, ds, days):
         X, Z = self._frames(ds)
         m = X["date"].isin(days).values
-        A = ((Z[m] - self.mu) / self.sd).fillna(0.0).clip(-8, 8)
+        A = self._matrix(Z[m], X[m])
         hr = X["hour"].values[m]
         p = np.empty(m.sum())
         for h in range(24):
             k = hr == h
             if k.any():
-                p[k] = self.models[h].predict(A.values[k])
+                p[k] = self.models[h].predict(A[k])
         return pd.Series(p * X["ref"].values[m], index=X.index[m])
 
 
@@ -174,7 +190,7 @@ class Hybrid(HourRidge):
         X, Z = self._frames(ds)
         m = ((X["date"] <= train_end) & X["valid"] & (X.index >= pd.Timestamp(self.train_start, tz="UTC"))
              & X["ref"].notna() & X["lag_48"].notna()).values
-        A = ((Z[m] - self.mu) / self.sd).fillna(0.0).clip(-8, 8).values
+        A = self._matrix(Z[m], X[m])
         y = (X["y"] / X["ref"]).values[m]
         hr = X["hour"].values[m]
         age = (pd.Timestamp(train_end) - pd.to_datetime(X["date"][m])).dt.days.values
