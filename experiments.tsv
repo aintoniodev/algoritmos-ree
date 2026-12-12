@@ -1,0 +1,54 @@
+n	model	idea	val_MAE_MW	val_MAPE_pct	decision
+1	openstef_xgboost_fullwx_long	OpenSTEF 4.10 preset xgboost, default hyperparameters, load + 5 default weather inputs (GFS 48h-lead, Madrid), train 2021-04.. = BASELINE (best default variant on val)	833.3	2.917	baseline (superseded by a stronger default variant, see openstef_xgboost_2016)
+2	openstef_xgboost	OpenSTEF default xgboost, load + Madrid temperature only	843.8	2.956	reference
+3	openstef_xgboost_fullwx	OpenSTEF default xgboost, 5 weather inputs, train only 2024-02.. (full weather coverage)	1101.5	3.837	reference
+4	openstef_xgboost_noweather	OpenSTEF default xgboost, load only	988.4	3.422	reference
+5	openstef_lgbm	OpenSTEF default lgbm, load + Madrid temperature	990.4	3.491	reference
+6	openstef_gblinear	OpenSTEF default gblinear, load + Madrid temperature	1721.8	6.016	reference
+7	naive_week	same hour one week earlier	1471.5	5.116	reference
+8	ree_prevista	REE own forecast (Prevista), unknown issue horizon, not a fair comparison	295.8	1.024	reference
+9	gbm_lags	LightGBM L1, hourly lags >=48h (+24h when measured) + hour/dow/doy, absolute MW target	948.6	3.284	revert (worse than baseline)
+10	gbm_rel	+ target and lags relative to mean of days D-8..D-2, daily level features	978.3	3.384	keep (neutral alone, enables the rest)
+11	gbm_hol_nat	+ national holidays (D and lag days)	887.4	3.023	keep
+12	gbm_hol_full	+ regional holidays weighted by population, bridges, Easter, Christmas	818.6	2.786	keep
+13	gbm_morning	+ D-1 00:00-08:59 demand profile and week-over-week momentum	779.2	2.678	keep
+14	gbm_temp_madrid	+ temperature forecast (GFS 48h lead) at Madrid, inertia and deltas vs lag days	645.6	2.239	keep
+15	gbm_temp_pop	temperature weighted by population over 13 cities (GFS) instead of Madrid	641.2	2.228	keep
+16	gbm_temp_blend	pop-weighted temperature averaged over GFS+ECMWF+ICON+ARPEGE (extra models only exist from 2024-02)	649.7	2.255	keep (neutral alone; needed for radiation blend)
+17	gbm_full	+ degree days per city, 8 city temperatures, radiation, cloud, humidity, wind, precipitation	553.9	1.934	keep
+18	gbm_locallag	lags by local wall-clock day (aligned across DST changes) instead of UTC hours	550.8	1.921	keep
+19	gbm_l2	L2 objective instead of L1	531.0	1.853	keep
+20	gbm_recent	recency sample weights (half-life 1 year)	584.1	2.024	revert
+21	gbm_from2024	train only on 2024-02.. where all weather models exist	729.4	2.498	revert (history matters more)
+22	gbm_slow	slower learning rate 0.015 x 4000 trees (L1)	541.1	1.896	keep idea for final tuning
+23	gbm_simday	+ same hour on the most recent Sunday and Saturday (reference for holidays)	521.5	1.828	keep
+24	gbm_yearly	+ profile shape of same weekday one year earlier	525.7	1.834	neutral (kept, helps with long history)
+25	gbm_h2019	training history extended back to 2019-02 (REE has no data before 2019; temperature 2019-2021 from JMA 48h-lead forecasts)	489.6	1.707	keep
+26	gbm_h2019_nocovid	same, excluding the COVID lockdown 2020-03-10..06-30 from training	490.2	1.713	revert (no gain)
+27	openstef_xgboost_2019	OpenSTEF default xgboost, load + Madrid temperature, history from 2019 = NEW BASELINE (best default variant on val; replaces row 1). 5 weather inputs + 2019 history is refused by OpenSTEF CompletenessChecker	822.1	2.903	baseline (superseded by a stronger default variant, see openstef_xgboost_2016)
+28	gbm_h2019_slow	L2, learning rate 0.015 x 4000 trees, 31 leaves	484.1	1.688	keep (small gain)
+29	gbm_h2019_l1	L1 objective on the long history	501.7	1.754	revert
+30	xgb_h2019	XGBoost (hist, depth 7) on the same features, as an ensemble member	510.5	1.774	keep as member
+31	res_h2019	second stage: bias correction learned from the model's own past walk-forward errors (same hour D-2/D-7, day means, D-1 morning)	476.6	1.661	keep
+32	gbm_obs	+ deltas of the forecast against obs-like weather (stitched latest GFS/JMA runs) of the lag days	498.2	1.740	revert (worse alone)
+33	gbm_gfsbase	GFS-only weather features (consistent since 2021) + obs deltas	490.2	1.721	neutral
+34	gbm_members	GFS base + ECMWF/ICON/ARPEGE as differences against GFS + obs deltas	484.3	1.699	keep as member (small gain)
+35	gbm_m9	+ D-1 09:00-09:35 from the 5-minute series (REE publishes samples 7-17 min after their timestamp)	482.8	1.688	keep
+36	gbm_blocks	+ night/morning/midday/evening block levels of D-2, D-3, D-7	482.2	1.684	keep (neutral)
+37	gbm_trend	+ calendar-time trend feature	484.3	1.695	revert
+38	ridge_hour	RADICAL: per-hour ridge regression on the same leak-tested features (relative target), no trees	414.0	1.433	keep (big gain)
+39	ridge_hour_a30	ridge alpha=30	426.3	1.473	revert
+40	ridge_hour_hl	ridge + exponential forgetting, half-life 2 years	410.1	1.420	keep
+41	ridge_a1	ridge alpha=1, half-life 2y	406.9	1.410	keep
+42	ridge_hl365	ridge half-life 1 year	416.9	1.445	revert
+43	ridge_rich	ridge + temperature hinges + weekday-specific weights of the demand lags	390.2	1.359	keep
+44	ridge_rich2	ridge + lag x degree-day interactions, delta-temperature x workday/August, radiation x season (alpha=3)	375.2	1.308	keep
+45	hybrid	ridge + LightGBM on cross-fitted ridge residuals	405.2	1.404	revert (worse, biased)
+46	blend_rg	0.7 ridge_rich2 + 0.15 + 0.15 LightGBM variants	372.2	1.302	keep idea
+47	res_ridge	bias-correction stage on top of the ridge	384.8	1.346	revert (worse)
+48	ridge_h16	ridge_rich2 + training history 2016-2018 from REE legacy public feed (calibrated, training only; JMA temperature)	372.2	1.296	keep
+49	ridge_h16_nohl	same without exponential forgetting	379.8	1.318	revert
+50	ridge_h16_r3	+ radiation x time trend, min/max temperature hinges, more weekday interactions	375.4	1.304	revert (no gain)
+51	ridge_h16_a10	alpha=10	372.7	1.298	neutral
+52	openstef_xgboost_2016	OpenSTEF default xgboost, load + Madrid temperature, history from 2016 = FINAL BASELINE (best default-hyperparameter variant on val)	815.0	2.887	baseline
+53	best	FINAL: 0.8 ridge_h16 + 0.1 gbm_blocks + 0.1 gbm_members	368.2	1.285	keep (best)
