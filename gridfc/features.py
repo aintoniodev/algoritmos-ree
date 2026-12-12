@@ -23,6 +23,10 @@ from .data import TZ
 from .dataset import CITY_NAMES, Dataset, demand_cutoff, obs_cutoff
 
 META = ("y", "valid", "date", "ref")
+# From this local date REE's real-time "Real" demand includes its estimate of behind-the-meter solar
+# self-consumption (the series jumps by up to 5 GW at midday against "Programada"; see RESULTS.md).  The flag
+# is a fact about the definition of the target, known in operation from the day REE made the change.
+SELF_CONSUMPTION_SINCE = pd.Timestamp("2025-12-11")
 MORNING_LAST_HOUR = 8
 
 
@@ -46,6 +50,7 @@ class FeatureConfig:
     blocks: bool = False            # night / morning / midday / evening levels of D-2, D-3, D-7
     trend: bool = False             # calendar time in years (lets trees separate eras; BTM solar drift)
     nwp_members: bool = False       # ECMWF/ICON/ARPEGE as differences against GFS (they only exist from 2024-02)
+    regime: bool = False            # 1 from SELF_CONSUMPTION_SINCE on (REE's "Real" then includes self-consumed solar)
 
     def but(self, **kw):
         return replace(self, **kw)
@@ -175,6 +180,10 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
         for k in (2, 3, 7):
             F[f"dip_m{k}"] = F[f"blk_midday_m{k}"] / F[f"blk_mpeak_m{k}"]
             F[f"evr_m{k}"] = F[f"blk_eve_m{k}"] / F[f"blk_mpeak_m{k}"]
+    if cfg.regime:
+        F["regime"] = (D >= SELF_CONSUMPTION_SINCE).astype(float)
+        for k in (2, 7):      # the lag day was still measured with the old definition
+            F[f"regime_gap_m{k}"] = F["regime"] - ((D - pd.Timedelta(days=k)) >= SELF_CONSUMPTION_SINCE).astype(float)
     if cfg.trend:
         F["t_years"] = ((D - pd.Timestamp("2019-01-01")).days / 365.25).values
 

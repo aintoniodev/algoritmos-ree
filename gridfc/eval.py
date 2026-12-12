@@ -29,8 +29,13 @@ SPLITS = {"warm": (dt.date(2024, 7, 1), dt.date(2024, 12, 31)), "val": (VAL_STAR
 REFIT_LAG_DAYS = 2   # model used from day M-01 is fitted on dates <= M-01 minus 2 days (fully measured at issue time)
 
 
+LIVE_MONTH = None    # set by gridfc.live: the running month is never read from / written to the forecast cache
+
+
 def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=True, model=None) -> pd.Series:
     """Walk-forward predictions of `name` for one calendar month (cached)."""
+    live = LIVE_MONTH is not None and month >= LIVE_MONTH
+    use_cache = use_cache and not live
     first, last = month.start_time.date(), month.end_time.date()
     if last >= TEST_START and not allow_test:
         raise PermissionError("test months are only evaluated with --test (final run)")
@@ -42,10 +47,11 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
         p = mdl.predict_month(ds, month, allow_test)
     else:
         mdl.fit(ds, first - dt.timedelta(days=REFIT_LAG_DAYS))
-        p = mdl.predict(ds, days_in(ds, first, min(last, TEST_END)))
+        p = mdl.predict(ds, days_in(ds, first, last if LIVE_MONTH is not None else min(last, TEST_END)))
     p = p.rename("p")
-    f.parent.mkdir(parents=True, exist_ok=True)
-    p.to_frame().to_parquet(f)
+    if not live:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        p.to_frame().to_parquet(f)
     return p
 
 
@@ -95,13 +101,73 @@ def evaluate(names, split="val", allow_test=False, fresh=False, verbose=True):
     return df, pd.DataFrame(months)
 
 
+BASELINE, OLD_BEST, REE = "openstef_xgboost_2016", "best", "ree_prevista"
+OLD_TEST = ("2025-07", "2026-11")     # the window of the earlier single-shot test (854.7 / 480.5 / 256.8 MW)
+
+
+def nested_frame(start, end, pool=None, workers=4, verbose=True) -> pd.DataFrame:
+    """Hourly frame y / openstef / gridfc_old / gridfc / ree_prevista for the scored months (cached pieces)."""
+    from . import nested
+    from .zoo import POOL
+    ds = load_dataset()
+    pool = list(pool or POOL)
+    scored = pd.period_range(start, end, freq="M")
+    nested.ensure_preds([BASELINE, OLD_BEST, REE], scored, workers, verbose)
+    refs = nested.candidate_frame([BASELINE, OLD_BEST, REE], scored, ds)
+    p, W, L = nested.nested_blend(pool, start, end, ds, workers=workers, verbose=verbose)
+    df = pd.DataFrame({"y": ds.y_raw.where(ds.valid), "openstef": refs[BASELINE], "gridfc_old": refs[OLD_BEST],
+                       "gridfc": p, "ree_prevista": refs[REE]}).reindex(p.index)
+    nested.OUT.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(nested.OUT / "frame.parquet")
+    W.assign(window_months=L).to_csv(nested.OUT / "weights.csv")
+    return df
+
+
+def nested_report(df: pd.DataFrame, label: str) -> str:
+    from .stats import diebold_mariano, weekly_block_bootstrap
+    d = df.dropna()
+    ae = d.drop(columns="y").sub(d["y"], axis=0).abs()[["gridfc", "openstef", "gridfc_old", "ree_prevista"]]
+    bs = weekly_block_bootstrap(ae)
+    out = [f"\n=== nested backtest {label}: {len(d)} common hours (of {len(df)}), blackout days excluded ===",
+           f"{'model':14s} {'MAE':>7s} {'95% CI (weekly block bootstrap)':>32s} {'MAPE':>6s}  gridfc minus model: diff [95% CI], DM stat, p"]
+    for c in ae.columns:
+        b = bs[c]
+        line = f"{c:14s} {b['mae']:7.1f} {'[%.1f, %.1f]' % (b['lo'], b['hi']):>32s} {(ae[c] / d['y']).mean() * 100:5.2f}%"
+        if c != "gridfc":
+            dm = diebold_mariano(ae["gridfc"], ae[c])
+            line += f"  {-b['diff_vs_first']:+7.1f} [{-b['diff_hi']:+.1f}, {-b['diff_lo']:+.1f}]  DM {dm['dm']:+.2f}  p={dm['p']:.2g}"
+        out.append(line)
+    return "\n".join(out)
+
+
+def main_nested(a):
+    df = nested_frame(a.__dict__["from"], a.to, a.pool.split(",") if a.pool else None, a.workers)
+    print(nested_report(df, f"{a.__dict__['from']}..{a.to}"))
+    old = df[(df.index >= pd.Timestamp(OLD_TEST[0], tz="Europe/Madrid")) & (df.index < (pd.Period(OLD_TEST[1]) + 1).start_time.tz_localize("Europe/Madrid"))]
+    if len(old) and len(old) < len(df):
+        print(nested_report(old, f"{OLD_TEST[0]}..{OLD_TEST[1]} (window of the earlier single-shot test)"))
+    if not a.no_monthly:
+        from .stats import breakdowns
+        d = df.dropna()
+        b = breakdowns(d.drop(columns="y").sub(d["y"], axis=0).abs())
+        for k, t in (("month", "MAE (MW) by month"), ("hour", "MAE (MW) by local hour"), ("daytype", "MAE (MW) by day type")):
+            print(f"\n{t}\n{b[k].round(0).to_string()}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, help="comma separated registry names")
+    ap.add_argument("--protocol", choices=["walk", "nested"], default="walk")
+    ap.add_argument("--from", default="2021-04", help="first scored month (nested)")
+    ap.add_argument("--to", default="2026-11", help="last scored month (nested)")
+    ap.add_argument("--pool", help="nested: comma separated candidates (default gridfc.zoo.POOL)")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--model", help="comma separated registry names")
     ap.add_argument("--test", action="store_true", help="ALSO score the test split (final run only)")
     ap.add_argument("--fresh", action="store_true", help="ignore cached predictions")
     ap.add_argument("--no-monthly", action="store_true")
     a = ap.parse_args()
+    if a.protocol == "nested":
+        return main_nested(a)
     names = a.model.split(",")
     for split in ["val"] + (["test"] if a.test else []):
         df, mon = evaluate(names, split, allow_test=a.test, fresh=a.fresh)

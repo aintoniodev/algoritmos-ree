@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -58,9 +59,25 @@ WEATHER_MODEL = "gfs_seamless"
 LEAD_SUFFIX = "_previous_day2"  # 48h lead; issued <= D-2 23:59 for any valid hour of day D
 
 
-def _months(start: str, end: str):
+def _months(start: str, end=None):
+    """(first, last) per calendar month; the last month is cut at `end` (default: end of the backtest data)."""
+    end = pd.Timestamp(end or DATA_END).date()
     for p in pd.period_range(start, end, freq="M"):
-        yield p.start_time.date(), p.end_time.date()
+        yield p.start_time.date(), min(p.end_time.date(), end)
+
+
+FINAL_AFTER_DAYS = 3
+
+
+def _cached(f: Path, last) -> bool:
+    """A month file is reused only if it was written >= 3 days after the last day it covers AND that day is the
+    end of its month: by then REE has published the whole month and every 48 h-lead forecast in it is archived.
+    Younger files (the running month in live operation) are downloaded again."""
+    if not f.exists():
+        return False
+    last = pd.Timestamp(last)
+    done = (pd.Timestamp(f.stat().st_mtime, unit="s") >= last + pd.Timedelta(days=1 + FINAL_AFTER_DAYS)) and last.is_month_end
+    return bool(done or os.environ.get("GRIDFC_OFFLINE"))
 
 
 def _get(url, params, tries=6):
@@ -81,7 +98,7 @@ def _get(url, params, tries=6):
 
 def fetch_ree_month(first, last) -> pd.DataFrame:
     f = CACHE / "ree" / f"{first:%Y-%m}.parquet"
-    if f.exists():
+    if _cached(f, last):
         return pd.read_parquet(f)
     j = _get(REE_URL, dict(start_date=f"{first}T00:00", end_date=f"{last}T23:59",
                            time_trunc="hour", geo_limit="peninsular"))
@@ -98,8 +115,8 @@ def fetch_ree_month(first, last) -> pd.DataFrame:
     return df
 
 
-def load_ree_5min() -> pd.DataFrame:
-    parts = [fetch_ree_month(a, b) for a, b in _months(DEMAND_START, DATA_END)]
+def load_ree_5min(end=None) -> pd.DataFrame:
+    parts = [fetch_ree_month(a, b) for a, b in _months(DEMAND_START, end)]
     df = pd.concat(parts).sort_index()
     return df[~df.index.duplicated()]
 
@@ -149,26 +166,28 @@ def load_legacy_5min() -> pd.Series:
     return s[~s.index.duplicated()]
 
 
+@lru_cache(maxsize=1)
 def legacy_calibrated_5min() -> pd.Series:
     """Legacy demand before 2019 rescaled to the apidatos "Real" series.
 
     The legacy feed runs ~5.4 % below apidatos (stable: hour-of-day ratio 1.048..1.061, std 0.4 %). The ratio per
     local hour is estimated on the overlap 2019-01..03 and applied to 2016-2018. Training history only."""
-    leg, api = load_legacy_5min(), load_ree_5min()["Real"]
+    leg, api = load_legacy_5min(), load_ree_5min("2019-03-31")["Real"]
     ov = pd.concat([leg, api], axis=1, keys=["leg", "api"]).dropna()
     ratio = (ov["api"] / ov["leg"]).groupby(ov.index.tz_convert(TZ).hour).mean()
     old = leg[leg.index < api.index.min()]
     return old * ratio.reindex(old.index.tz_convert(TZ).hour).values
 
 
-def load_real_5min() -> pd.Series:
+def load_real_5min(end=None, ree5=None) -> pd.Series:
     """5-minute demand: calibrated legacy feed (2016-2018, training only) + apidatos "Real" (2019+)."""
-    return pd.concat([legacy_calibrated_5min(), load_ree_5min()["Real"]]).sort_index()
+    ree5 = load_ree_5min(end) if ree5 is None else ree5
+    return pd.concat([legacy_calibrated_5min(), ree5["Real"]]).sort_index()
 
 
-def load_demand_hourly() -> pd.DataFrame:
+def load_demand_hourly(end=None, ree5=None) -> pd.DataFrame:
     """Hourly mean MW (hour-beginning UTC index). Columns: real, prevista, programada."""
-    df = load_ree_5min()
+    df = load_ree_5min(end) if ree5 is None else ree5
     df = df.rename(columns={c: c.lower() for c in df.columns})
     keep = [c for c in ("real", "prevista", "programada") if c in df.columns]
     hourly = df[keep].resample("1h").mean()
@@ -181,7 +200,7 @@ def load_demand_hourly() -> pd.DataFrame:
 
 def fetch_weather_month(first, last) -> pd.DataFrame:
     f = CACHE / "weather" / f"{WEATHER_MODEL}_{first:%Y-%m}.parquet"
-    if f.exists():
+    if _cached(f, last):
         return pd.read_parquet(f)
     params = dict(
         latitude=",".join(str(c[1]) for c in CITIES),
@@ -206,9 +225,9 @@ def fetch_weather_month(first, last) -> pd.DataFrame:
     return df
 
 
-def load_weather() -> pd.DataFrame:
+def load_weather(end=None) -> pd.DataFrame:
     """Hourly archived 48h-lead GFS forecasts. Columns: MultiIndex (city, variable); UTC index."""
-    parts = [fetch_weather_month(a, b) for a, b in _months(DATA_START, DATA_END)]
+    parts = [fetch_weather_month(a, b) for a, b in _months(DATA_START, end)]
     return pd.concat(parts).sort_index()
 
 
@@ -219,7 +238,7 @@ EXTRA_START = "2024-02-01"
 
 def _fetch_multi(first, last, models, variables, tag) -> pd.DataFrame:
     f = CACHE / "weather" / f"{tag}_{first:%Y-%m}.parquet"
-    if f.exists():
+    if _cached(f, last):
         return pd.read_parquet(f)
     params = dict(
         latitude=",".join(str(c[1]) for c in CITIES),
@@ -246,16 +265,16 @@ def _fetch_multi(first, last, models, variables, tag) -> pd.DataFrame:
     return df
 
 
-def load_weather_extra() -> pd.DataFrame:
+def load_weather_extra(end=None) -> pd.DataFrame:
     """Columns: MultiIndex (model, city, variable). 48h-lead archived forecasts, UTC index."""
-    parts = [_fetch_multi(a, b, EXTRA_MODELS, EXTRA_VARS, "extra") for a, b in _months(EXTRA_START, DATA_END)]
+    parts = [_fetch_multi(a, b, EXTRA_MODELS, EXTRA_VARS, "extra") for a, b in _months(EXTRA_START, end)]
     return pd.concat(parts).sort_index()
 
 
 def _fetch_raw(first, last, model, hourly, tag) -> pd.DataFrame:
     """One model, explicit hourly variable names. Columns: MultiIndex (city, hourly name)."""
     f = CACHE / "weather" / f"{tag}_{first:%Y-%m}.parquet"
-    if f.exists():
+    if _cached(f, last):
         return pd.read_parquet(f)
     if os.environ.get("GRIDFC_OFFLINE"):   # development only: treat not-yet-downloaded months as missing
         return pd.DataFrame(columns=pd.MultiIndex.from_product([[c[0] for c in CITIES], hourly]), dtype="float64",
@@ -288,10 +307,10 @@ def load_weather_jma() -> pd.DataFrame:
     return pd.concat(parts).sort_index()
 
 
-def load_weather_gfs_day0() -> pd.DataFrame:
+def load_weather_gfs_day0(end=None) -> pd.DataFrame:
     """GFS stitched latest-run series (lead 0..~6 h). Only ever used for valid times <= end of D-2."""
     parts = [_fetch_raw(a, b, "gfs_seamless", ["temperature_2m", "shortwave_radiation", "cloud_cover"], "gfs0")
-             for a, b in _months(DATA_START, DATA_END)]
+             for a, b in _months(DATA_START, end)]
     return pd.concat(parts).sort_index()
 
 

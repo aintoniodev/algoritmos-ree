@@ -82,3 +82,18 @@ register("ridge_h16_wx", lambda: HourRidge(B1.but(obs_wx=True), alpha=3.0, halfl
 
 # FINAL: 80 % per-hour ridge (2016+ history) + 10 % + 10 % LightGBM variants
 register("best", lambda: Ensemble(["ridge_h16", "gbm_blocks", "gbm_members"], [0.8, 0.1, 0.1]))
+
+# ---- second run: candidates that adapt to REE's 2025-12-11 change of definition (self-consumption inside "Real")
+from .models import OnlineAdapter  # noqa: E402
+R1 = B1.but(regime=True, obs_wx=True)
+_RK = dict(alpha=3.0, rich=2, **H16)
+register("ridge_reg", lambda: HourRidge(R1, halflife_days=730, **_RK))                         # explicit regime block
+register("ridge_h16_hl365", lambda: HourRidge(B1, halflife_days=365, **_RK))                  # shorter memory
+register("ridge_h16_hl180", lambda: HourRidge(B1, halflife_days=180, alpha=10.0, rich=2, **H16))
+register("ridge_reg_hl365", lambda: HourRidge(R1, halflife_days=365, **_RK))
+register("adapt_ridge", lambda: OnlineAdapter("ridge_h16", B1))                               # online residual correction
+register("adapt_ridge_b", lambda: OnlineAdapter("ridge_h16", B1, cov=()))                     # level only (per hour)
+register("adapt_reg", lambda: OnlineAdapter("ridge_reg", R1))
+
+# Candidates of the nested protocol (gridfc.nested): the weights of every month are fitted on earlier months only.
+POOL = ["best"]

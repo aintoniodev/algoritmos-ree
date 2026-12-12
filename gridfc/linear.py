@@ -90,6 +90,23 @@ def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
         for d in range(7):
             Z[f"lag_24_x_dow{d}"] = Z["lag_24"] * Z[f"dow_{d}"]
             Z[f"blk_midday_m2_x_dow{d}"] = Z["blk_midday_m2"] * Z[f"dow_{d}"]
+    if "regime" in X:
+        # After the definition change the target carries the self-consumed solar: a seasonal bell at this hour
+        # that scales with radiation.  Before it, radiation lowered the measured demand instead.
+        r = X["regime"].astype(float).values
+        Z["regime"] = r
+        for c in ("doy_sin", "doy_cos", "doy_s2", "doy_c2", "sw", "sw_d", "cc", "sw_dlt7", "dsw_obs_m2", "dsw_obs_m7",
+                  "dswd_obs_ref", "dccd_obs_ref"):
+            src = Z[c] if c in Z else (X[c].astype(float) if c in X else None)
+            if src is not None:
+                Z[f"regime_x_{c}"] = r * src.fillna(0.0).values
+        for c in ("sw", "sw_d"):
+            if c in Z:
+                Z[f"regime_x_{c}_s1"], Z[f"regime_x_{c}_c1"] = r * Z[c].fillna(0.0) * Z["doy_sin"], r * Z[c].fillna(0.0) * Z["doy_cos"]
+        for k in (2, 7):
+            g = X[f"regime_gap_m{k}"].astype(float).values
+            Z[f"regime_gap_m{k}"] = g
+            Z[f"regime_gap_m{k}_x_sw"] = g * X["sw"].astype(float).fillna(0.0).values if "sw" in X else 0.0
     return Z
 
 
@@ -145,7 +162,7 @@ class Hybrid(HourRidge):
         super().__init__(cfg, alpha, train_start, halflife_days, rich)
         self.folds, self.shrink, self.seeds = folds, shrink, seeds
         self.params = dict(objective="l2", n_estimators=500, learning_rate=0.02, num_leaves=15, min_child_samples=60,
-                           subsample=0.8, subsample_freq=1, colsample_bytree=0.5, reg_lambda=5.0, verbose=-1, n_jobs=6)
+                           subsample=0.8, subsample_freq=1, colsample_bytree=0.5, reg_lambda=5.0, verbose=-1, n_jobs=2)
         if params:
             self.params.update(params)
 

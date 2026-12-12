@@ -249,6 +249,53 @@ class ResidualStage(Model):
         return te["p"] * (1.0 + mdl.predict(te[self.cols]))
 
 
+class OnlineAdapter(Model):
+    """Daily-updated correction of a base model, learned from the base's own recent walk-forward errors.
+
+    For target day D and each local hour: weighted ridge of the base's relative error on a few covariates over
+    the dates D-window..D-2 (all measured before the issue time of D; the base forecasts of those dates were
+    themselves issued before the dates).  Reacts within days to a level or shape change that the monthly
+    refitted base model only learns slowly."""
+
+    def __init__(self, base, cfg, window=42, halflife=14, alpha=2.0, cov=("sw", "sw_d"), clip=0.2, shrink=1.0):
+        self.base, self.cfg, self.window, self.hl, self.alpha = base, cfg, window, halflife, alpha
+        self.cov, self.clip, self.shrink = tuple(cov), clip, shrink
+
+    def predict_month(self, ds, month, allow_test):
+        from .eval import month_preds
+        back = -(-(self.window + 3) // 28)
+        p = pd.concat([month_preds(self.base, m, ds, allow_test) for m in pd.period_range(month - back, month, freq="M")])
+        X = features_for(ds, self.cfg).reindex(p.index)
+        y = ds.y_raw.where(ds.valid).reindex(p.index)
+        rr = (y / p - 1.0).clip(-0.3, 0.3).values
+        C = X[list(self.cov)].astype(float).values if self.cov else np.zeros((len(p), 0))
+        hour, day = X["hour"].values, pd.to_datetime(X["date"].values)
+        out = p.copy()
+        for d in pd.date_range(month.start_time, month.end_time.normalize(), freq="D"):
+            age = (d - day).days.values if hasattr((d - day).days, "values") else np.asarray((d - day).days)
+            hist = (age >= 2) & (age <= self.window) & np.isfinite(rr)
+            w_all = 0.5 ** (age / self.hl)
+            for h in np.unique(hour[day == d]):
+                tr, te = hist & (hour == h), (day == d) & (hour == h)
+                if tr.sum() < 7:
+                    continue
+                A, w = C[tr], w_all[tr]
+                mu = np.nanmean(A, axis=0) if A.shape[1] else np.zeros(0)
+                sd = np.nanstd(A, axis=0) if A.shape[1] else np.ones(0)
+                sd = np.where((sd > 0) & np.isfinite(sd), sd, 1.0)
+                Zt = np.nan_to_num((A - mu) / sd)
+                Zp = np.clip(np.nan_to_num((C[te] - mu) / sd), -3, 3)
+                b0 = np.average(rr[tr], weights=w)
+                if Zt.shape[1]:
+                    G = (Zt * w[:, None]).T @ Zt + self.alpha * np.eye(Zt.shape[1])
+                    beta = np.linalg.solve(G, (Zt * w[:, None]).T @ (rr[tr] - b0))
+                    corr = b0 + Zp @ beta
+                else:
+                    corr = np.full(te.sum(), b0)
+                out.values[te] = p.values[te] / (1.0 + self.shrink * np.clip(corr, -self.clip, self.clip))
+        return out[(day >= month.start_time) & (day <= month.end_time)]
+
+
 register("ree_prevista", ReePrevista)
 register("naive_week", NaiveWeek)
 # OpenSTEF default-hyperparameter variants (the baseline is chosen among these on validation only)

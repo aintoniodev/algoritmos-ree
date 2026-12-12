@@ -135,22 +135,58 @@ def build_wx(w: pd.DataFrame, jma: pd.DataFrame, extra: pd.DataFrame, idx) -> pd
     return out
 
 
-@lru_cache(maxsize=1)
-def load_dataset() -> Dataset:
-    dem = load_demand_hourly()
-    dem = dem.asfreq("1h")
-    w = load_weather().reindex(dem.index)
+class LeakError(AssertionError):
+    """Data stamped after the issue time reached the dataset of a live forecast."""
+
+
+@lru_cache(maxsize=2)
+def load_dataset(end=None, asof=None) -> Dataset:
+    """Backtest: `load_dataset()` (everything up to DATA_END).
+    Live: `load_dataset(end=D, asof=t)` builds the frame through local day D from what is published at t:
+    5-minute demand samples stamped after t are dropped, REE's own forecast and schedule are blanked, and
+    stitched latest-run weather newer than t - OBS_MARGIN_H is blanked (those hours are still being replaced
+    by newer runs)."""
+    from .data import load_ree_5min
+    ree5 = load_ree_5min(end)
+    if asof is not None:
+        ree5 = ree5[ree5.index <= asof].copy()
+        ree5[[c for c in ree5.columns if c != "Real"]] = np.nan
+    dem = load_demand_hourly(end, ree5).asfreq("1h")
+    if end is not None:   # extend the hourly index to the last hour of local day `end`
+        stop = (pd.Timestamp(end) + pd.Timedelta(days=1)).tz_localize(TZ).tz_convert("UTC") - pd.Timedelta(hours=1)
+        dem = dem.reindex(pd.date_range(dem.index[0], stop, freq="1h"))
+    w = load_weather(end).reindex(dem.index)
     jma = load_weather_jma()
-    wx = build_wx(w, jma, load_weather_extra(), dem.index)
-    obs = build_obs(jma, load_weather_gfs_day0(), dem.index)
+    wx = build_wx(w, jma, load_weather_extra(end), dem.index)
+    obs = build_obs(jma, load_weather_gfs_day0(end), dem.index)
+    if asof is not None:
+        obs.loc[obs.index > asof - pd.Timedelta(hours=OBS_MARGIN_H), :] = np.nan
     date = local_date(dem.index)
     y_raw = dem["real"].copy()
     valid = y_raw.notna() & ~date.isin(BLACKOUT_DAYS)
     y = y_raw.copy()
     y[date.isin(BLACKOUT_DAYS).values] = np.nan
     y = _causal_fill(y)
-    m9 = morning9(load_real_5min())
-    return Dataset(dem, y, y_raw, valid, w, wx, obs, date, m9)
+    m9 = morning9(load_real_5min(end, ree5))
+    ds = Dataset(dem, y, y_raw, valid, w, wx, obs, date, m9)
+    if asof is not None:
+        audit_asof(ds, asof)
+    return ds
+
+
+def audit_asof(ds: Dataset, asof) -> None:
+    """Raise LeakError if `ds` holds anything stamped after `asof` (run on every live dataset)."""
+    bad = []
+    if ds.y_raw[ds.index > asof - pd.Timedelta(hours=1)].notna().any():
+        bad.append("hourly demand of an hour that ends after the issue time")
+    if len(ds.m9) and pd.Timestamp(ds.m9.index.max()) > pd.Timestamp(asof.tz_convert(TZ).date()):
+        bad.append("5-minute demand of a later day")
+    if ds.demand[[c for c in ds.demand.columns if c != "real"]].notna().any().any():
+        bad.append("REE Prevista / Programada")
+    if ds.obs[ds.index > asof - pd.Timedelta(hours=OBS_MARGIN_H)].notna().any().any():
+        bad.append("latest-run weather newer than issue time - 8 h")
+    if bad:
+        raise LeakError("data newer than the issue time %s: %s" % (asof, "; ".join(bad)))
 
 
 def days_in(ds: Dataset, start, end) -> list:
