@@ -133,6 +133,25 @@ Pendiente de medir: a qué hora publica REE la 1775 y si la revisa. El temporiza
 460/1775/1776 cada 15 minutos en `data/esios/snaps/`. Además, cada emisión en vivo guarda en `live/esios/D.csv`
 lo que ESIOS decía en ese momento, y lo sube en el mismo commit que la previsión. `--score` lo puntúa.
 
+## gridfc intradía (2026-12-14)
+
+La Prevista nos gana porque ve el propio día. `gridfc_intraday` hace lo mismo con datos públicos: cada hora a
+las HH:50 corrige la previsión de la víspera con el error ya medido (muestras de 5 minutos hasta las HH:35;
+apidatos las publica con unos 10 minutos de retraso). Hay una regresión por hora de emisión y horizonte.
+
+Walk-forward 2022-04 a 2026-11, 40.416 horas, contra la Prevista **final** (el mejor caso para REE):
+
+| h | gridfc intradía | REE Prevista final | diferencia [IC 95 %] |
+|---|---|---|---|
+| 1 | 165,7 | 226,2 | −60 [−66; −55], DM p = 1e-75 |
+| 2 | 236,3 | 226,2 | +10 [+4; +16] |
+| 3 | 278,9 | 226,2 | +53 |
+| 6 | 339,8 | 226,3 | +114 |
+
+A 1 hora gana todos los años, de 140 frente a 161 MW en 2022 a 196 frente a 268 en 2026. La prueba en vivo
+(`PREREG-intraday.md`) compara con la Prevista tal como REE la muestra a la hora de emisión. Cada emisión se
+sube a la rama `live/intraday` y cuenta desde el 2026-12-15.
+
 ## El hallazgo de datos: REE cambió la demanda el 2025-12-11
 
 Releyendo los datos: desde el 11 de diciembre de 2025 la serie "Real" incluye el autoconsumo solar. "Real"
