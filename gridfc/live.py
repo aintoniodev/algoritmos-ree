@@ -13,6 +13,10 @@ audited (gridfc.dataset.audit_asof) and the run aborts if anything stamped after
 Every run also stores the weather forecast it downloaded (live/weather/D.csv).  `--score` downloads the archived
 forecast for the same dates later and compares the two: if they differ, the backtest weather is not the weather
 that was available live.
+
+With an ESIOS token (gridfc/esios.py) every run also stores REE's own forecasts as ESIOS shows them at issue time
+(live/esios/D.csv, same commit), and `--score` compares gridfc with REE's official D+1 (ESIOS 1775) as PREREG-2.md
+says.
 """
 from __future__ import annotations
 
@@ -106,6 +110,33 @@ def write_forecast(out: pd.DataFrame, wx: pd.DataFrame, meta: dict, issued_at: p
     return [f, g]
 
 
+def esios_snapshot(target: dt.date, dry=False) -> Path | None:
+    """What REE's own forecasts for `target` say right now (ESIOS 460: rolling 15-min; 1775: D+1 hourly), stored
+    next to our forecast and committed with it: the fair rival is REE's forecast as of OUR issue time, not the
+    revised value ESIOS keeps afterwards.  ESIOS uses a lower demand definition than apidatos (about 6 %), so these
+    are scored against ESIOS's own measured demand (1293), in relative error.  Never fatal: no token -> None."""
+    from . import esios
+    if not esios.token():
+        print("ESIOS: no token, REE day-ahead snapshot skipped", file=sys.stderr)
+        return None
+    try:
+        now = pd.Timestamp.now(TZ)
+        cols = {f"esios_{i}_mw": esios.hourly(esios.fetch(i, target, target)) for i in (esios.IND_D1, 1775)}
+    except Exception as e:                                         # noqa: BLE001 - the forecast must still be issued
+        print(f"ESIOS snapshot failed: {e}", file=sys.stderr)
+        return None
+    d = pd.DataFrame(cols).round(1)
+    d = d[d.index.tz_convert(TZ).date == target]
+    base = LIVE / "dry-run" if dry else LIVE
+    f = base / "esios" / f"{target}.csv"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    d.index = d.index.strftime("%Y-%m-%dT%H:%MZ")
+    d.index.name = "time_utc"
+    f.write_text(f"# REE forecasts for {target} as published on ESIOS at fetched_at\n# fetched_at: {now.isoformat()}\n"
+                 + d.to_csv())
+    return f
+
+
 def commit_and_push(files, target, push=True):
     branch = _git("rev-parse", "--abbrev-ref", "HEAD")
     if branch != BRANCH:
@@ -180,6 +211,7 @@ def score(verbose=True) -> dict:
         lines += ["", "MAE por día (MW):", "", "| Día | gridfc | OpenSTEF | REE Prevista |", "|---|---|---|---|"]
         lines += [f"| {i} | {r.gridfc:.0f} | {r.openstef:.0f} | {r.ree_prevista:.0f} |" for i, r in byday.iterrows()]
         _plot(byday)
+    lines += ["", "## Frente a las previsiones propias de REE (ESIOS, PREREG-2.md)", "", score_esios(fc, ds, res)]
     wx = check_weather()
     lines += ["", "## Meteorología en vivo frente al archivo", "", wx["text"]]
     res["weather"] = wx
@@ -187,6 +219,74 @@ def score(verbose=True) -> dict:
     if verbose:
         print("\n".join(lines))
     return res
+
+
+def ree_d1_before(days) -> tuple[pd.Series, set]:
+    """REE's official D+1 (ESIOS 1775) for each local day in `days`, from the last 15-minute snapshot taken before
+    that day began (data/esios/snaps/).  REE publishes it after our 09:50 cutoff, so this already gives REE more
+    information than gridfc.  Days without a snapshot fall back to what ESIOS returns now (returned as `fallback`)."""
+    from . import esios
+    snaps = sorted(esios.SNAPS.glob("*.csv")) if esios.SNAPS.exists() else []
+    out, fallback = [], set()
+    for day in days:
+        start = pd.Timestamp(day).tz_localize(TZ)
+        before = [f for f in snaps if pd.Timestamp(f.stem).tz_localize(TZ) < start]
+        got = None
+        for f in reversed(before[-200:]):
+            d = pd.read_csv(f, comment="#", index_col="time_utc")
+            d = d[d.indicator == 1775]
+            d.index = pd.to_datetime(d.index, utc=True)
+            d = d[d.index.tz_convert(TZ).date == day]
+            if len(d):
+                got = d["mw"]
+                break
+        if got is None:
+            fallback.add(day)
+            got = esios.hourly(esios.fetch(1775, day, day))
+        out.append(got)
+    return (pd.concat(out).sort_index() if out else pd.Series(dtype=float)), fallback
+
+
+def score_esios(fc, ds, res) -> str:
+    """gridfc against REE's own forecasts (PREREG-2.md): ESIOS 460 as stored at our issue time (live/esios/D.csv)
+    and the official D+1, ESIOS 1775, as it stood before D began.  ESIOS measures demand ~6 % lower than apidatos,
+    so each forecast is scored against its own measured series and REE's relative error is put back in MW on our
+    scale (|f - r| / r * y), as in gridfc.esios.backtest."""
+    from . import esios
+    from .stats import diebold_mariano
+    days = sorted(set(fc.index.tz_convert(TZ).date))
+    files = sorted((LIVE / "esios").glob("20??-??-??.csv")) if (LIVE / "esios").exists() else []
+    idx = fc.index
+    rivals = pd.DataFrame(index=idx)
+    if files:
+        snap = pd.concat([pd.read_csv(f, comment="#", index_col="time_utc") for f in files])
+        snap.index = pd.to_datetime(snap.index, utc=True)
+        rivals["ree_460_at_issue"] = snap["esios_460_mw"].reindex(idx)
+    d1, fallback = ree_d1_before([d for d in days if pd.Timestamp(d).tz_localize(TZ) <= pd.Timestamp.now(TZ)])
+    rivals["ree_1775_d1"] = d1.reindex(idx)
+    real = esios.hourly(esios.fetch(1293, days[0], days[-1])).reindex(idx)
+    y = ds.y_raw.where(ds.valid).reindex(idx)
+    ae = pd.DataFrame({"gridfc": (fc["gridfc_mw"] - y).abs()})
+    for c in rivals:
+        ae[c] = (rivals[c] - real).abs() / real * y
+    k = pd.read_csv(esios.SCALE, index_col="local_hour")["factor"]       # PREREG-2.md: the rule uses this one
+    ae["ree_1775_d1_corr"] = ae["ree_1775_d1"] * pd.Series(idx.tz_convert(TZ).hour, index=idx).map(k)
+    day = pd.Series(idx.tz_convert(TZ).date, index=idx)
+    lines = [f"D+1 de REE tomada de ESIOS en el momento de puntuar (sin instantánea previa): {', '.join(map(str, sorted(fallback)))}."
+             if fallback else ""]
+    for c in ae.columns.drop("gridfc"):
+        d = ae[["gridfc", c]].dropna()
+        dd = day[d.index]
+        d = d[dd.map(dd.value_counts()) == dd.map(day.value_counts())]       # whole days only
+        n = int(day[d.index].nunique())
+        if not n:
+            lines.append(f"- {c}: ningún día completo.")
+            continue
+        res[c] = float(d[c].mean())
+        dm = diebold_mariano(d["gridfc"], d[c]) if n >= 14 else None
+        lines.append(f"- {c}: {n} días; MAE eq. gridfc {d['gridfc'].mean():.1f} MW frente a REE {d[c].mean():.1f} MW"
+                     + (f"; DM {dm['dm']:+.2f}, p={dm['p']:.3g}" if dm else "") + ".")
+    return "\n".join(l for l in lines if l)
 
 
 def _plot(byday):
@@ -251,6 +351,8 @@ def main():
         print(f"WARNING: issued after the nominal issue time {meta['nominal_issue']}; kept on record, excluded from the score",
               file=sys.stderr)
     files = write_forecast(out, wx, meta, pd.Timestamp.now(TZ), dry=a.dry_run)
+    ef = esios_snapshot(target, dry=a.dry_run)
+    files += [ef] if ef else []
     if a.dry_run:
         print("dry run: wrote", ", ".join(str(f.relative_to(ROOT)) for f in files), "(not committed)")
         return

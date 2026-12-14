@@ -89,6 +89,49 @@ concentra entre las 10:00 y las 20:00. La tabla por mes y por hora completa est�
   LightGBM 502; la mezcla anidada, 396. Lo que queda es lo que la demanda hace entre las 10:00 de la víspera y
   el día siguiente, y eso no está en los datos públicos a la hora de emisión.
 - **La referencia de REE juega a otra cosa.** Ve la demanda de esa misma mañana. En 2021 su MAE era de 118 MW.
+  Contra la D+1 oficial de REE (ESIOS 1775), gridfc empata: sección siguiente.
+
+## Contra la previsión D+1 de REE (ESIOS, 2026-12-14)
+
+La Prevista de apidatos no es el rival justo: se rehace a horas vista. Con token de ESIOS
+(`gridfc/esios.py`, `uv run python -m gridfc.esios backtest`) están las previsiones propias de REE:
+
+- **1775 "Previsión diaria D+1 demanda"**, horaria. Es el rival justo. A las 08:09 del día 14 aún no estaba
+  publicada la del día 15, así que REE la emite *después* de nuestra hora de corte.
+- **460 "Previsión diaria de la demanda eléctrica peninsular"**, cuartohoraria, rodante a 8 días. ESIOS guarda
+  solo el último valor, sin hora de emisión, así que su histórico no sirve para comparar a la misma hora.
+- **1776 "Previsión intradiaria H+3"**, y **544**, que es la Prevista de apidatos en unidades de ESIOS.
+
+**ESIOS mide la demanda unos 6 % más baja que apidatos.** La razón entre las dos series para el mismo instante
+es 0,94, con una desviación de 0,004. Es una diferencia de definición, no de error. Por eso cada previsión se
+puntúa contra su propia serie real: la nuestra contra el Real de apidatos, las de ESIOS contra el real de ESIOS
+(1293). El error relativo se pasa a MW en nuestra escala (|f − r| / r · y).
+
+Comprobación de la conversión: la misma previsión (Prevista contra 544) sale 7,4 MW peor medida en ESIOS (215,6
+frente a 208,1). Por eso la tabla trae también la 1775 corregida hora a hora por ese factor (0,95 a 1,00).
+
+2021-04 a 2026-11, 49.179 horas comunes, bootstrap por semanas y Diebold-Mariano:
+
+| Previsión | MAE eq. (MW) | gridfc menos ella [IC 95 %] | DM, p |
+|---|---|---|---|
+| **gridfc** | **397,0** | | |
+| REE 1775 D+1, tal cual | 421,8 | −24,8 [−38,0; −11,7] | −3,72; 0,0002 |
+| REE 1775 D+1, corregida | 407,4 | −10,4 [−23,4; +2,3] | −1,61; 0,11 |
+| REE 1776 H+3 | 312,8 | +84,2 | +13,05 |
+| REE Prevista (horas vista) | 207,2 | +189,8 | +27,45 |
+| OpenSTEF | 793,1 | −396,1 | −22,99 |
+
+Por año, MAE eq. (MW), gridfc frente a 1775 corregida: 2021, 355 y 325. 2022, 365 y 359. 2023, 393 y 388.
+2024, 417 y 435. 2025, 406 y 475. 2026, 439 y 445. gridfc gana el 54,8 % de los días.
+
+**Lectura.** Frente a la previsión D+1 oficial de REE, gridfc queda **empatado en el conjunto**, sin
+diferencia significativa una vez corregida la escala. Pierde en 2021-2023 y gana en 2024-2026, y REE emite su
+D+1 más tarde que nosotros. Lo que nos separa de la Prevista son las horas de información de la mañana del
+propio día, no la calidad del modelo de D+1.
+
+Pendiente de medir: a qué hora publica REE la 1775 y si la revisa. El temporizador `gridfc-esios-snap` guarda
+460/1775/1776 cada 15 minutos en `data/esios/snaps/`. Además, cada emisión en vivo guarda en `live/esios/D.csv`
+lo que ESIOS decía en ese momento, y lo sube en el mismo commit que la previsión. `--score` lo puntúa.
 
 ## El hallazgo de datos: REE cambió la demanda el 2025-12-11
 

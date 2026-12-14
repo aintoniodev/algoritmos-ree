@@ -1,3 +1,6 @@
 .venv/
 data/
 __pycache__/
+live/cron.log
+live/esios-snap.log
+live/dry-run/

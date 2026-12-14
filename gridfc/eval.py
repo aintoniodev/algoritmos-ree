@@ -146,10 +146,10 @@ def nested_frame(start, end, pool=None, workers=4, verbose=True) -> pd.DataFrame
     return df
 
 
-def nested_report(df: pd.DataFrame, label: str) -> str:
+def nested_report(df: pd.DataFrame, label: str, cols=("gridfc", "openstef", "gridfc_old", "ree_prevista")) -> str:
     from .stats import diebold_mariano, weekly_block_bootstrap
     d = df.dropna()
-    ae = d.drop(columns="y").sub(d["y"], axis=0).abs()[["gridfc", "openstef", "gridfc_old", "ree_prevista"]]
+    ae = d.drop(columns="y").sub(d["y"], axis=0).abs()[list(cols)]
     bs = weekly_block_bootstrap(ae)
     out = [f"\n=== nested backtest {label}: {len(d)} common hours (of {len(df)}), blackout days excluded ===",
            f"{'model':14s} {'MAE':>7s} {'95% CI (weekly block bootstrap)':>32s} {'MAPE':>6s}  gridfc minus model: diff [95% CI], DM stat, p"]
