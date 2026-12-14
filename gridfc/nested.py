@@ -62,22 +62,25 @@ def _base_models(names) -> list:
     return out
 
 
-def ensure_preds(names, months, workers=4, verbose=True):
-    """Compute the missing (candidate, month) forecast files, base models in parallel processes."""
+def ensure_preds(names, months, workers=4, verbose=True, also=()):
+    """Compute the missing (candidate, month) forecast files, base models in parallel processes.  `also`: more
+    (names, months) groups computed in the same pool.  One task per candidate-month, latest months first (they
+    train on the most data): the slowest tasks start first and no process is left with a long tail.  A process
+    keeps its dataset and feature frames between tasks (lru_cache / features_for)."""
     from .eval import PRED
     tasks = []
-    for n in _base_models(names):
-        miss = [str(m) for m in months if not (PRED / n / f"{m}.parquet").exists()]
-        step = max(1, -(-len(miss) // workers))
-        tasks += [(n, miss[i:i + step]) for i in range(0, len(miss), step)]
+    for ns, ms in [(names, months), *also]:
+        for n in _base_models(ns):
+            tasks += [(n, str(m)) for m in ms if not (PRED / n / f"{m}.parquet").exists() and (n, str(m)) not in tasks]
     if not tasks:
         return
+    tasks.sort(key=lambda t: t[1], reverse=True)
     if verbose:
-        print(f"[nested] fitting {sum(len(t[1]) for t in tasks)} candidate-months in {workers} processes", flush=True)
+        print(f"[nested] fitting {len(tasks)} candidate-months in {workers} processes", flush=True)
     with ProcessPoolExecutor(workers) as ex:
-        for n, k in ex.map(_work, tasks):
-            if verbose:
-                print(f"  {n}: {k} months", flush=True)
+        for i, (n, k) in enumerate(ex.map(_work, [(n, [m]) for n, m in tasks]), 1):
+            if verbose and (i % 20 == 0 or i == len(tasks)):
+                print(f"  {i}/{len(tasks)} done", flush=True)
 
 
 def candidate_frame(names, months, ds) -> pd.DataFrame:

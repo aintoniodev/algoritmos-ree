@@ -53,7 +53,7 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
     """Forecast of local day `target` from data published at `asof` (clipped to the nominal issue time).
     Returns (hourly frame, weather snapshot, metadata)."""
     from . import eval as ev
-    from .nested import nested_blend
+    from .nested import _base_models, nested_blend
     from .zoo import POOL
     E = emission_time(target)
     cut = min(asof, E)
@@ -61,13 +61,15 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
     M = pd.Period(target, "M")
     ev.LIVE_MONTH = M
     try:
+        ev.prefit_live(_base_models(POOL + ([BASELINE] if with_baseline else [])), M, ds)
         p, W, L = nested_blend(POOL, str(M), str(M), ds, verbose=False)
         rows = (ds.date == target).values
         out = pd.DataFrame({"gridfc_mw": p.reindex(ds.index[rows])})
         if with_baseline:
-            out["openstef_mw"] = ev.month_preds(BASELINE, M, ds, allow_test=True).reindex(out.index)
+            out["openstef_mw"] = ev.month_preds(BASELINE, M, ds, allow_test=True, days=[target]).reindex(out.index)
     finally:
         ev.LIVE_MONTH = None
+        ev._PREFIT.clear()
     if out["gridfc_mw"].isna().any():
         raise RuntimeError(f"forecast for {target} has missing hours")
     wx = weather_snapshot(ds, target)

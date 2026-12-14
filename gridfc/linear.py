@@ -49,9 +49,13 @@ def split_by_regime(A: np.ndarray, cols: list, regime: np.ndarray) -> np.ndarray
     return np.hstack([out, np.where(r[:, None], A[:, new], 0.0)])
 
 
+class _Cols(dict):
+    """Design columns being assembled (name -> Series); `c in Z` / `Z[c]` read like the frame they become."""
+
+
 def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
     cols = [c for c in NUM + (RICH_NUM if rich else []) if c in X]
-    Z = X[cols].astype(float).copy()
+    Z = _Cols({c: X[c].astype(float) for c in cols})     # columns in insertion order; one frame at the end
     for c in SQUARE:
         if c in Z:
             Z[c + "_sq"] = Z[c] ** 2
@@ -119,7 +123,18 @@ def design(X: pd.DataFrame, rich: int = 0) -> pd.DataFrame:
         for c in NEW_ONLY:      # forecast radiation of D minus the latest-run radiation of the lag day
             if c in X:
                 Z[c] = X[c].astype(float)
-    return Z
+    return pd.DataFrame(Z, index=X.index)
+
+
+_DESIGN_CACHE: dict = {}
+
+
+def design_for(X: pd.DataFrame, rich: int) -> pd.DataFrame:
+    """design(X, rich), built once per feature frame (a new model is made for every month; the frame is shared)."""
+    hit = _DESIGN_CACHE.get((id(X), rich))
+    if hit is None or hit[0] is not X:
+        hit = _DESIGN_CACHE[(id(X), rich)] = (X, design(X, rich))
+    return hit[1]
 
 
 class HourRidge(Model):
@@ -129,7 +144,7 @@ class HourRidge(Model):
     def _frames(self, ds):
         X = features_for(ds, self.cfg)
         if getattr(self, "_Z_for", None) is not X:
-            self._Z, self._Z_for = design(X, self.rich), X
+            self._Z, self._Z_for = design_for(X, self.rich), X
         return X, self._Z
 
     def fit(self, ds, train_end):

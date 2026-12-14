@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -80,7 +81,79 @@ def _cached(f: Path, last) -> bool:
     return bool(done or os.environ.get("GRIDFC_OFFLINE"))
 
 
-def _get(url, params, tries=6):
+_BUNDLE_LOCK = threading.Lock()
+_BUNDLES: dict = {}   # bundle path -> {"files": {name: (size, mtime_ns, frame)}, "dirty": bool}
+
+
+def _bundle_path(f: Path) -> Path:
+    """One bundle per source: data/<dir>/<prefix>_bundle.pkl next to its month files."""
+    stem = f.stem
+    prefix = stem[: -len("YYYY-MM")].rstrip("_") or "months"
+    return f.parent / f"{prefix}_bundle.pkl"
+
+
+def _read_month(f: Path) -> pd.DataFrame:
+    """pd.read_parquet(f) of a month file on disk, served from a per-source bundle (one pickle holding every month
+    file already read, each checked against the size and mtime of its file).  Reading hundreds of small parquet
+    files is most of the time of load_dataset; the frames are the ones read_parquet returned (pickle round-trips
+    them exactly).  A changed or new file is read again and the bundle rewritten (atomically)."""
+    import pickle
+    st = f.stat()
+    key = (st.st_size, st.st_mtime_ns)
+    b = _bundle_path(f)
+    with _BUNDLE_LOCK:
+        if b not in _BUNDLES:
+            files = {}
+            try:
+                files = pickle.loads(b.read_bytes())
+            except Exception:
+                pass
+            _BUNDLES[b] = {"files": files, "dirty": False}
+        ent = _BUNDLES[b]["files"].get(f.name)
+    if ent is not None and ent[:2] == key:
+        return ent[2]
+    df = pd.read_parquet(f)
+    with _BUNDLE_LOCK:
+        _BUNDLES[b]["files"][f.name] = (*key, df)
+        _BUNDLES[b]["dirty"] = True
+    return df
+
+
+def _flush_bundles() -> None:
+    import pickle
+    with _BUNDLE_LOCK:
+        dirty = [(b, dict(v["files"])) for b, v in _BUNDLES.items() if v["dirty"]]
+        for b, _ in dirty:
+            _BUNDLES[b]["dirty"] = False
+    for b, files in dirty:
+        files = {k: v for k, v in files.items() if (b.parent / k).exists()}
+        tmp = b.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            tmp.write_bytes(pickle.dumps(files, protocol=pickle.HIGHEST_PROTOCOL))
+            os.replace(tmp, b)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+
+
+_PACE_LOCK = threading.Lock()
+_NEXT_OK: dict = {}   # url -> earliest time.monotonic() for the next request to it
+
+
+def _get(url, params, tries=6, pause=0.0):
+    """GET with retries.  `pause`: seconds to leave before the NEXT request to the same url (politeness between
+    consecutive requests of a bulk download; nothing is waited after the last one)."""
+    with _PACE_LOCK:
+        wait = _NEXT_OK.get(url, 0.0) - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    try:
+        return _get_retry(url, params, tries)
+    finally:
+        with _PACE_LOCK:
+            _NEXT_OK[url] = max(_NEXT_OK.get(url, 0.0), time.monotonic() + pause)
+
+
+def _get_retry(url, params, tries):
     for k in range(tries):
         try:
             r = requests.get(url, params=params, timeout=90, headers={"User-Agent": "gridfc-research/0.1"})
@@ -99,9 +172,9 @@ def _get(url, params, tries=6):
 def fetch_ree_month(first, last) -> pd.DataFrame:
     f = CACHE / "ree" / f"{first:%Y-%m}.parquet"
     if _cached(f, last):
-        return pd.read_parquet(f)
+        return _read_month(f)
     j = _get(REE_URL, dict(start_date=f"{first}T00:00", end_date=f"{last}T23:59",
-                           time_trunc="hour", geo_limit="peninsular"))
+                           time_trunc="hour", geo_limit="peninsular"), pause=1.0)
     cols = {}
     for s in j["included"]:
         name = s["attributes"]["title"] if "title" in s["attributes"] else s["type"]
@@ -111,7 +184,6 @@ def fetch_ree_month(first, last) -> pd.DataFrame:
     df = pd.DataFrame(cols)
     f.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(f)
-    time.sleep(1.0)  # be polite
     return df
 
 
@@ -161,7 +233,7 @@ def load_legacy_5min() -> pd.Series:
             s = s[~s.index.duplicated()]
             f.parent.mkdir(parents=True, exist_ok=True)
             s.rename("dem").to_frame().to_parquet(f)
-        parts.append(pd.read_parquet(f)["dem"])
+        parts.append(_read_month(f)["dem"])
     s = pd.concat(parts).sort_index()
     return s[~s.index.duplicated()]
 
@@ -201,7 +273,7 @@ def load_demand_hourly(end=None, ree5=None) -> pd.DataFrame:
 def fetch_weather_month(first, last) -> pd.DataFrame:
     f = CACHE / "weather" / f"{WEATHER_MODEL}_{first:%Y-%m}.parquet"
     if _cached(f, last):
-        return pd.read_parquet(f)
+        return _read_month(f)
     params = dict(
         latitude=",".join(str(c[1]) for c in CITIES),
         longitude=",".join(str(c[2]) for c in CITIES),
@@ -209,7 +281,7 @@ def fetch_weather_month(first, last) -> pd.DataFrame:
         hourly=",".join(v + LEAD_SUFFIX for v in WEATHER_VARS),
         models=WEATHER_MODEL, timezone="UTC",
     )
-    j = _get(OM_URL, params)
+    j = _get(OM_URL, params, pause=2.0)
     j = j if isinstance(j, list) else [j]
     frames = []
     for (name, *_), loc in zip(CITIES, j):
@@ -221,7 +293,6 @@ def fetch_weather_month(first, last) -> pd.DataFrame:
     df = pd.concat(frames, axis=1)
     f.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(f)
-    time.sleep(2.0)
     return df
 
 
@@ -239,7 +310,7 @@ EXTRA_START = "2024-02-01"
 def _fetch_multi(first, last, models, variables, tag) -> pd.DataFrame:
     f = CACHE / "weather" / f"{tag}_{first:%Y-%m}.parquet"
     if _cached(f, last):
-        return pd.read_parquet(f)
+        return _read_month(f)
     params = dict(
         latitude=",".join(str(c[1]) for c in CITIES),
         longitude=",".join(str(c[2]) for c in CITIES),
@@ -247,7 +318,7 @@ def _fetch_multi(first, last, models, variables, tag) -> pd.DataFrame:
         hourly=",".join(v + LEAD_SUFFIX for v in variables),
         models=",".join(models), timezone="UTC",
     )
-    j = _get(OM_URL, params)
+    j = _get(OM_URL, params, pause=6.0)
     j = j if isinstance(j, list) else [j]
     cols = {}
     for (name, *_), loc in zip(CITIES, j):
@@ -261,7 +332,6 @@ def _fetch_multi(first, last, models, variables, tag) -> pd.DataFrame:
     df.columns = pd.MultiIndex.from_tuples(df.columns)
     f.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(f)
-    time.sleep(6.0)
     return df
 
 
@@ -275,13 +345,13 @@ def _fetch_raw(first, last, model, hourly, tag) -> pd.DataFrame:
     """One model, explicit hourly variable names. Columns: MultiIndex (city, hourly name)."""
     f = CACHE / "weather" / f"{tag}_{first:%Y-%m}.parquet"
     if _cached(f, last):
-        return pd.read_parquet(f)
+        return _read_month(f)
     if os.environ.get("GRIDFC_OFFLINE"):   # development only: treat not-yet-downloaded months as missing
         return pd.DataFrame(columns=pd.MultiIndex.from_product([[c[0] for c in CITIES], hourly]), dtype="float64",
                             index=pd.DatetimeIndex([], tz="UTC"))
     params = dict(latitude=",".join(str(c[1]) for c in CITIES), longitude=",".join(str(c[2]) for c in CITIES),
                   start_date=str(first), end_date=str(last), hourly=",".join(hourly), models=model, timezone="UTC")
-    j = _get(OM_URL, params)
+    j = _get(OM_URL, params, pause=3.0)
     j = j if isinstance(j, list) else [j]
     cols = {}
     for (name, *_), loc in zip(CITIES, j):
@@ -293,7 +363,6 @@ def _fetch_raw(first, last, model, hourly, tag) -> pd.DataFrame:
     df.columns = pd.MultiIndex.from_tuples(df.columns)
     f.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(f)
-    time.sleep(3.0)
     return df
 
 
