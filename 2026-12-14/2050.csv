@@ -1,0 +1,11 @@
+# issued_at: 2026-12-14T20:50:04.256351+01:00
+# tau: 2026-12-14T20:50:00+01:00
+# last_sample: 2026-12-14 19:35:00+00:00
+# features: es_00=374.1;es_05=406.5;es_10=477.4;es_15=527.9;es_20=543.9;es_25=626.5;es_30=860.6;es_35=800.2;es_m1_45=379.9;es_m1_50=408.1;es_m1_55=462.2;es_last15=762.4;es_part=577.1;es_slope15=256.3;es_slope35=426.1;es_slope60=675.4;es_accel=118.9;r_slope15=247.0;r_slope35=524.0;b_ramp_m1=577.8;b_ramp_p1=-652.0;b_ramp_p2=-3447.2;b_diff_h1=-652.0;e_tgt_m24_h1=nan;e_tgt_m168_h1=nan;b_diff_h2=-4099.2;e_tgt_m24_h2=nan;e_tgt_m168_h2=nan;b_diff_h3=-7746.6;e_tgt_m24_h3=nan;e_tgt_m168_h3=nan;b_diff_h4=-10181.2;e_tgt_m24_h4=316.2;e_tgt_m168_h4=nan;b_diff_h5=-12271.1;e_tgt_m24_h5=184.5;e_tgt_m168_h5=nan;b_diff_h6=-13448.0;e_tgt_m24_h6=193.4;e_tgt_m168_h6=nan;e1=160.3;e2=-27.2;e3=-37.9;e4=239.1;e6=790.1;e24=nan;e168=nan;e6_mean=308.6;e24_mean=387.5;es35_d24=nan;es35_d168=nan;is_wknd=0.0;doy_sin=-0.3;doy_cos=1.0;hol_frac=0.0;hol_frac_p1=0.0
+h,target_utc,base_mw,intradia_mw,ree_prevista_at_issue_mw
+1,2026-12-14T20:00Z,39575.8,39990.6,39660.4
+2,2026-12-14T21:00Z,36128.6,36471.2,36127.2
+3,2026-12-14T22:00Z,32481.2,32753.4,32394.2
+4,2026-12-14T23:00Z,30046.6,30149.1,29738.3
+5,2026-12-15T00:00Z,27956.7,28069.2,27757.4
+6,2026-12-15T01:00Z,26779.8,26871.6,26499.2
