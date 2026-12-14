@@ -29,10 +29,16 @@ from .core import HORIZONS, ISSUE_MIN, LAG, TZ, features, predict
 ROOT = Path(__file__).resolve().parent.parent
 LIVE_DA = ROOT / "live"
 COEF = ROOT / "intraday_coef.json"
+RICH = ROOT / "intraday_rich.json"                  # the rich model: research, not part of the preregistered test
 OUT = Path(os.environ.get("GRIDFC_INTRADAY_OUT", Path.home() / ".local/share/gridfc/intraday-live"))
 BRANCH = "live/intraday"
 START = pd.Timestamp("2026-12-15 00:00", tz=TZ)     # PREREG-intraday.md: first issue that counts
 MIN_DAYS = 30
+
+
+def load_rich() -> dict:
+    from .rich import from_json
+    return from_json(json.loads(RICH.read_text()))
 
 
 def load_coef() -> dict:
@@ -60,16 +66,24 @@ def fetch_5min(first, last) -> pd.DataFrame:
     return pd.DataFrame(cols).sort_index()
 
 
-def issue(tau: pd.Timestamp, r5: pd.DataFrame, base: pd.Series, coef: dict) -> pd.DataFrame:
-    """Forecasts issued at tau (an HH:50 instant) from 5-minute data `r5` (Real, Prevista) and the issued base."""
+def issue(tau: pd.Timestamp, r5: pd.DataFrame, base: pd.Series, coef: dict, model: str = "core") -> pd.DataFrame:
+    """Forecasts issued at tau (an HH:50 instant) from 5-minute data `r5` (Real, Prevista) and the issued base.
+    `model` "core" (the preregistered one, `coef` from intraday_coef.json) or "rich" (`coef` from
+    intraday_rich.json, research only)."""
     H = tau.tz_convert("UTC").floor("1h")
     real = r5["Real"].dropna()
     real = real[real.index <= tau - LAG]                       # the same cut as the backtest, whatever is fresher
-    F = features(real, base)
+    if model == "rich":
+        from . import rich
+        F = rich.features(real, base[base.index <= H + pd.Timedelta(hours=max(HORIZONS))])
+    else:
+        F = features(real, base)
     if H not in F.index:
         raise RuntimeError(f"no feature row for {H}: data ends at {real.index.max()}")
     row = F.loc[[H]]
-    P = predict(row, coef)
+    P = rich.predict(row, coef) if model == "rich" else predict(row, coef)
+    if model == "rich":
+        row = row[sorted({c for cols, *_ in coef["coef"].values() for c in cols}, key=list(row.columns).index)]
     prev5 = r5["Prevista"].dropna()
     g = prev5.groupby(prev5.index.floor("1h"))
     prev = g.mean().where(g.count() == 12)
@@ -182,15 +196,26 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--score", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--model", choices=["core", "rich"], default="core",
+                    help="rich is research only: dry runs only, never pushed to live/intraday")
     a = ap.parse_args()
     if a.score:
         return score()
+    if a.model == "rich" and not a.dry_run:
+        ap.error("--model rich has no preregistered live test: use it with --dry-run")
     tau = current_tau()
     loc = tau.tz_convert(TZ)
-    days = [(loc - pd.Timedelta(days=k)).date() for k in (2, 1, 0, -1)]
-    r5 = fetch_5min(days[1], days[3])
-    d = issue(tau, r5, base_issued(days), load_coef())
+    if a.model == "rich":                                      # lags reach one week back
+        days = [(loc - pd.Timedelta(days=k)).date() for k in range(9, -2, -1)]
+        r5 = fetch_5min(days[0], days[-1])
+        d = issue(tau, r5, base_issued(days), load_rich(), "rich")
+    else:
+        days = [(loc - pd.Timedelta(days=k)).date() for k in (2, 1, 0, -1)]
+        r5 = fetch_5min(days[1], days[3])
+        d = issue(tau, r5, base_issued(days), load_coef())
     root = ROOT / "data" / "intraday-dry-run" if a.dry_run else OUT
+    if a.model == "rich":
+        root = root / "rich"
     f = write(d, tau, root)
     print(f"[{pd.Timestamp.now(TZ):%Y-%m-%d %H:%M:%S}] issue {loc:%H:%M}, last sample {d.attrs['last_sample']}: "
           + ", ".join(f"h{h} {r.intradia_mw:.0f} (REE {r.ree_prevista_at_issue_mw:.0f})" for h, r in d.iterrows()))

@@ -62,10 +62,11 @@ def report(fr, F, T, P, prev) -> str:
         rows.append(dict(h=h, horas=len(d), dia_antes=d.dia_antes.mean(), ultimo_error=d.ultimo_error.mean(),
                          intradia=d.intradia.mean(), ci=f"[{bs['intradia']['lo']:.0f}, {bs['intradia']['hi']:.0f}]",
                          ree_prevista=d.ree_prevista.mean(),
-                         dif=f"{-bs['ree_prevista']['diff_vs_first']:+.0f} [{-bs['ree_prevista']['diff_hi']:+.0f}, {-bs['ree_prevista']['diff_lo']:+.0f}]",
+                         dif=f"{bs['ree_prevista']['diff_vs_first']:+.0f} [{bs['ree_prevista']['diff_lo']:+.0f}, {bs['ree_prevista']['diff_hi']:+.0f}]",
                          dm=f"{dm['dm']:+.1f}, p={dm['p']:.2g}"))
     t = pd.DataFrame(rows).set_index("h")
     out.append("MAE (MW) by horizon h (target hour starts h hours - 50 min after the issue), 2022-04..2026-11 walk-forward")
+    out.append("dif = intradia - ree_prevista [95 % CI], negative = intradia better (the sign of dm)")
     out.append(t.round(1).to_string())
     h1 = (P.index + pd.Timedelta(hours=1))
     d = pd.DataFrame({"intradia": (fr["gridfc"].reindex(h1).values + P[1].values - fr["y"].reindex(h1).values),
