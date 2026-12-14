@@ -3,6 +3,8 @@
     uv run python -m gridfc_intraday.live            issue now (run at HH:50), commit and push to live/intraday
     uv run python -m gridfc_intraday.live --dry-run  same, written to data/intraday-dry-run/, no git
     uv run python -m gridfc_intraday.live --score    score every issue against measured demand
+    ... --model rich [--dry-run|--score]             the same for the rich model (PREREG-intraday-rich.md):
+                                                     live/intraday-rich, scored paired against the core issues
 
 Each run writes one file `<OUT>/YYYY-MM-DD/HHMM.csv` (local issue time) with the forecasts for the next 6 hours and
 REE's Prevista for the same hours *as apidatos shows it at that moment*.  The git commit time of the file, pushed to
@@ -34,6 +36,10 @@ OUT = Path(os.environ.get("GRIDFC_INTRADAY_OUT", Path.home() / ".local/share/gri
 BRANCH = "live/intraday"
 START = pd.Timestamp("2026-12-15 00:00", tz=TZ)     # PREREG-intraday.md: first issue that counts
 MIN_DAYS = 30
+RICH_OUT = Path(os.environ.get("GRIDFC_INTRADAY_RICH_OUT", Path.home() / ".local/share/gridfc/intraday-rich-live"))
+RICH_BRANCH = "live/intraday-rich"
+RICH_START = pd.Timestamp("2026-12-22 00:00", tz=TZ)  # PREREG-intraday-rich.md: first issue whose week-long lags
+                                                     # all come from live/D.csv files issued before the day
 
 
 def load_rich() -> dict:
@@ -109,8 +115,8 @@ def write(d: pd.DataFrame, tau: pd.Timestamp, root: Path) -> Path:
     return f
 
 
-def _git(*a, check=True):
-    r = subprocess.run(["git", "-C", str(OUT), *a], capture_output=True, text=True)
+def _git(*a, check=True, out=None):
+    r = subprocess.run(["git", "-C", str(out or OUT), *a], capture_output=True, text=True)
     if check and r.returncode:
         raise RuntimeError(f"git {' '.join(a)}: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -137,19 +143,20 @@ def current_tau(now=None) -> pd.Timestamp:
 
 
 # ------------------------------------------------------------------ scoring
-def read_issues() -> pd.DataFrame:
-    log = _git("log", "--diff-filter=A", "--name-only", "--format=%x00%cI", check=False)
+def read_issues(out=None) -> pd.DataFrame:
+    out = out or OUT
+    log = _git("log", "--diff-filter=A", "--name-only", "--format=%x00%cI", check=False, out=out)
     when = {}
     for block in log.split("\x00")[1:]:
         lines = [x for x in block.splitlines() if x]
         for name in lines[1:]:
             when[name] = pd.Timestamp(lines[0])
     rows = []
-    for f in sorted(OUT.glob("20??-??-??/*.csv")):
+    for f in sorted(out.glob("20??-??-??/*.csv")):
         meta = dict(l[2:].split(": ", 1) for l in f.read_text().splitlines() if l.startswith("# "))
         d = pd.read_csv(f, comment="#")
         d["tau"] = pd.Timestamp(meta["tau"])
-        d["committed"] = when.get(str(f.relative_to(OUT)), pd.NaT)
+        d["committed"] = when.get(str(f.relative_to(out)), pd.NaT)
         rows.append(d)
     if not rows:
         return pd.DataFrame()
@@ -192,17 +199,56 @@ def score():
     print(txt)
 
 
+def score_rich():
+    """PREREG-intraday-rich.md: rich vs core on the same on-time issues (paired), and vs REE at issue time."""
+    from gridfc.stats import diebold_mariano
+    r, c = read_issues(RICH_OUT), read_issues(Path(os.environ.get("GRIDFC_INTRADAY_OUT", Path.home() / ".local/share/gridfc/intraday-live")))
+    if r.empty or c.empty:
+        print("no paired issues yet"); return
+    t0 = RICH_START.tz_convert("UTC")
+    keep = lambda x: x[(pd.to_datetime(x["tau"], utc=True) >= t0) & x["on_time"]]
+    r, c = keep(r), keep(c)
+    for x in (r, c):
+        x["tau"] = pd.to_datetime(x["tau"], utc=True)
+    d = r.merge(c[["tau", "h", "intradia_mw"]], on=["tau", "h"], suffixes=("_rich", "_core"))
+    if d.empty:
+        print("no paired issues yet"); return
+    first, last = d["target_utc"].min().tz_convert(TZ).date(), d["target_utc"].max().tz_convert(TZ).date()
+    r5 = fetch_5min(first, last)
+    g = r5["Real"].groupby(r5.index.floor("1h"))
+    d["y"] = d["target_utc"].map(g.mean().where(g.count() == 12))
+    d = d.dropna(subset=["y", "intradia_mw_rich", "intradia_mw_core", "ree_prevista_at_issue_mw"])
+    days = d["tau"].dt.tz_convert(TZ).dt.date.nunique()
+    lines = [f"# gridfc intradía rich: puntuación a {pd.Timestamp.now(TZ):%Y-%m-%d %H:%M}", "",
+             f"Emisiones emparejadas (rich y core a tiempo, con dato real): {d.tau.nunique()} en {days} días "
+             f"(mínimo {MIN_DAYS} días, PREREG-intraday-rich.md).", "",
+             "| h | horas | rich | core | REE Prevista a la hora de emisión | DM rich vs core (p) | DM rich vs REE (p) |",
+             "|---|---|---|---|---|---|---|"]
+    for h, x in d.groupby("h"):
+        idx = x["target_utc"]
+        ae = lambda col: (x[col] - x["y"]).abs().set_axis(idx)
+        a, b, e = ae("intradia_mw_rich"), ae("intradia_mw_core"), ae("ree_prevista_at_issue_mw")
+        dm = (lambda u, v: f"{(z := diebold_mariano(u, v))['dm']:+.2f} ({z['p']:.3g})") if days >= 14 else (lambda u, v: "")
+        lines.append(f"| {h} | {len(x)} | {a.mean():.1f} | {b.mean():.1f} | {e.mean():.1f} | {dm(a, b)} | {dm(a, e)} |")
+    if days < MIN_DAYS:
+        lines += ["", f"**Sin veredicto**: faltan {MIN_DAYS - days} días."]
+    txt = "\n".join(lines)
+    (RICH_OUT / "SCORE.md").write_text(txt + "\n")
+    print(txt)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--score", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--model", choices=["core", "rich"], default="core",
-                    help="rich is research only: dry runs only, never pushed to live/intraday")
+                    help="rich: its own live test (PREREG-intraday-rich.md), pushed to live/intraday-rich")
     a = ap.parse_args()
+    if a.model == "rich":
+        global OUT, BRANCH
+        OUT, BRANCH = RICH_OUT, RICH_BRANCH
     if a.score:
-        return score()
-    if a.model == "rich" and not a.dry_run:
-        ap.error("--model rich has no preregistered live test: use it with --dry-run")
+        return score_rich() if a.model == "rich" else score()
     tau = current_tau()
     loc = tau.tz_convert(TZ)
     if a.model == "rich":                                      # lags reach one week back
@@ -214,7 +260,7 @@ def main():
         r5 = fetch_5min(days[1], days[3])
         d = issue(tau, r5, base_issued(days), load_coef())
     root = ROOT / "data" / "intraday-dry-run" if a.dry_run else OUT
-    if a.model == "rich":
+    if a.model == "rich" and a.dry_run:
         root = root / "rich"
     f = write(d, tau, root)
     print(f"[{pd.Timestamp.now(TZ):%Y-%m-%d %H:%M:%S}] issue {loc:%H:%M}, last sample {d.attrs['last_sample']}: "

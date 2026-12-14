@@ -2,7 +2,7 @@
 
 Modelo de investigación, **fuera de la prueba prerregistrada**. `core.py` no cambia: la prueba de
 `PREREG-intraday.md` sigue con el ridge de 6 variables. `rich` solo corre en ensayo
-(`uv run python -m gridfc_intraday.live --model rich --dry-run`, escribe en `data/intraday-dry-run/rich/`).
+(`uv run python -m gridfc_intraday.live --model rich --dry-run`, escribe en `data/intraday-dry-run/rich/`). En vivo desde el 2026-12-14, en paralelo a core: `PREREG-intraday-rich.md`.
 
 Mismo instante de emisión (HH:50), mismo corte (muestras de 5 min hasta HH:35), mismos objetivos (H+1..H+6) y
 mismo walk-forward que `backtest.py`: el mes M se ajusta con las horas de emisión H con H + 6 h < M-01 00:00 Madrid.
