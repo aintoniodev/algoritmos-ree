@@ -58,6 +58,10 @@ Backtest 2022-04 a 2026-11 (`uv run python -m gridfc_intraday.backtest`), 40.416
 | 3 | 278,9 MW | 226,2 MW |
 | 6 | 339,8 MW | 226,3 MW |
 
-La Prevista final saca lo mismo a cualquier h, así que REE la rehace poco antes de cada hora. Lo esperable:
-**gana gridfc en h = 1**. En h ≥ 2 no hay base para predecir nada, porque nunca hemos visto la Prevista que
-muestra REE horas antes.
+La Prevista final saca lo mismo a cualquier h porque es el mismo valor guardado para las mismas horas. Eso no
+dice con cuánta antelación lo calculó REE. Corregido el 2026-12-14, antes de la primera emisión que cuenta: la
+versión anterior de este párrafo deducía de ahí que REE la rehace poco antes de cada hora, y no se sigue.
+
+Lo esperable: **gana gridfc en h = 1**, con una duda declarada. Si la Prevista que muestra REE diez minutos antes
+de la hora ya es su valor final, la ventaja del backtest debería mantenerse. Si REE la sigue rehaciendo dentro de
+la propia hora, en vivo jugará con más información que nosotros. En h ≥ 2 no hay base para predecir nada.
