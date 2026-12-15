@@ -18,3 +18,21 @@ packages = ["gridfc", "gridfc_intraday"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+  "data: needs the local data/ cache (run `uv run python -m tools.replay bootstrap` first); skipped without it",
+  "network: talks to an external service; the only tests allowed to open a non-local connection besides `data`",
+]
+
+# gridfc/ and gridfc_intraday/ are frozen by the preregistrations (tools/frozen.py), so they cannot be
+# reformatted or lint-fixed until the next PREREG; everything else is held to these rules with no suppressions.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["gridfc", "gridfc_intraday"]
+force-exclude = true  # the exclusion holds even for paths passed explicitly (editors, `ruff check gridfc/x.py`)
+# research/x10 scripts import `lab` from their own directory; pytest puts tests/ on sys.path (test_leakage)
+src = [".", "research/x10", "tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "BLE", "S110", "PLW1510", "RUF100"]
