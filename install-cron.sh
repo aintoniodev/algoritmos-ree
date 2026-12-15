@@ -43,6 +43,7 @@ else
 Description=gridfc day-ahead demand forecast ($kind)
 [Service]
 Type=oneshot
+TimeoutStartSec=20min
 WorkingDirectory=$DIR
 Environment=PATH=$PATH
 ExecStart=/usr/bin/flock -n /tmp/gridfc-live.lock $UV run python -m gridfc.live$extra
@@ -65,6 +66,7 @@ UNIT
 Description=gridfc snapshot of REE's own demand forecasts on ESIOS
 [Service]
 Type=oneshot
+TimeoutStartSec=10min
 WorkingDirectory=$DIR
 Environment=PATH=$PATH
 ExecStart=$UV run python -m gridfc.esios snap

@@ -31,6 +31,7 @@ cat > "$U/gridfc-intraday-rich.service" <<UNIT
 Description=gridfc rich intraday issue (HH:50)
 [Service]
 Type=oneshot
+TimeoutStartSec=9min
 WorkingDirectory=$DIR
 Environment=PATH=$PATH
 Environment=GRIDFC_INTRADAY_RICH_OUT=$OUT
