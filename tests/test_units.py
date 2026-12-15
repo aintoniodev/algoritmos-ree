@@ -117,13 +117,16 @@ def test_unit_path_prefers_tool_dirs_that_survive_upgrades(tmp_path: Path) -> No
         assert f"PATH={stable}" in _keys(svc)["Environment"], svc.name
         assert str(tmp_path / "fakebin") not in svc.read_text(), svc.name
     assert _keys(out / "gridfc-live.service")["ExecStart"][0].split()[3] == f"{shims}/uv"
-    (local / "gh").unlink()  # gh only in a versioned directory: that directory is added, as a last resort
+    # gh only in a versioned directory: that directory is added, as a last resort, unless the system dirs have gh
+    # (CI runners ship /usr/bin/gh).
+    (local / "gh").unlink()
     shutil.rmtree(out)
     shutil.rmtree(tmp_path / "rm-guard")
     shutil.rmtree(tmp_path / "fakebin")
     out, _, _ = _render(tmp_path)
     (path,) = [v for v in _keys(out / "gridfc-live.service")["Environment"] if v.startswith("PATH=")]
-    assert path == f"PATH={tmp_path / 'fakebin'}:{stable}"
+    system_gh = any(Path(d, "gh").exists() for d in ("/usr/local/bin", "/usr/bin", "/bin"))
+    assert path == (f"PATH={stable}" if system_gh else f"PATH={tmp_path / 'fakebin'}:{stable}")
 
 
 def test_render_targets_a_dedicated_checkout(tmp_path: Path) -> None:
