@@ -37,6 +37,7 @@ LIVE = ROOT / "live"
 BRANCH = "feat/grid-forecast"
 BASELINE = "openstef_xgboost_2016"
 MIN_DAYS = 30                 # PREREG.md: nothing is declared before 30 scored prospective days
+COUNT_FROM = "2026-12-16"     # PREREG-3.md: first target day issued with the merged code; earlier days apart
 TARGET_MAE = 240.0
 WX_TOL = 1e-6                 # live weather must equal the archive (same model run), up to float formatting
 WX_SETTLE_DAYS = 4            # compare a snapshot with the archive once the archive month is at least this old
@@ -185,11 +186,13 @@ def score(verbose=True) -> dict:
     day = pd.Series(df.index.tz_convert(TZ).date, index=df.index)
     full = df["y"].notna().groupby(day).transform("all") & df["ree_prevista_mw"].notna().groupby(day).transform("all")
     on_time = ~(df["late"] | df["commit_late"])
-    d = df[full & on_time]
+    early = day < pd.Timestamp(COUNT_FROM).date()
+    d = df[full & on_time & ~early]
     n_days = int(day[d.index].nunique())
     lines = [f"# Prueba prospectiva: puntuación a {pd.Timestamp.now(TZ):%Y-%m-%d %H:%M}", "",
              f"Previsiones emitidas: {day.nunique()} días. Con demanda real completa y emitidas a tiempo: **{n_days}**. "
-             f"Fuera de plazo (excluidas): {int(day[~on_time].nunique())}. Pendientes de dato real: {int(day[~full].nunique())}.", ""]
+             f"Fuera de plazo (excluidas): {int(day[~on_time].nunique())}. Pendientes de dato real: {int(day[~full].nunique())}. "
+             f"Anteriores al {COUNT_FROM}, emitidas con otro código y fuera de la cuenta (PREREG-3.md): {int(day[early].nunique())}.", ""]
     res = dict(n_days=n_days)
     if n_days:
         ae = pd.DataFrame({k: (d[k + "_mw"] - d["y"]).abs() for k in ("gridfc", "openstef", "ree_prevista")})
@@ -213,7 +216,7 @@ def score(verbose=True) -> dict:
         lines += ["", "MAE por día (MW):", "", "| Día | gridfc | OpenSTEF | REE Prevista |", "|---|---|---|---|"]
         lines += [f"| {i} | {r.gridfc:.0f} | {r.openstef:.0f} | {r.ree_prevista:.0f} |" for i, r in byday.iterrows()]
         _plot(byday)
-    lines += ["", "## Frente a las previsiones propias de REE (ESIOS, PREREG-2.md)", "", score_esios(fc, ds, res)]
+    lines += ["", "## Frente a las previsiones propias de REE (ESIOS, PREREG-2.md)", "", (score_esios(fc[keep], ds, res) if (keep := (~early & on_time).values).any() else "Ningún día en la cuenta todavía.")]
     wx = check_weather()
     lines += ["", "## Meteorología en vivo frente al archivo", "", wx["text"]]
     res["weather"] = wx
