@@ -7,7 +7,7 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from .data import (CITIES, EXTRA_MODELS, TZ, load_demand_hourly, load_weather, load_weather_extra,
+from .data import (CITIES, EXTRA_MODELS, TZ, _flush_bundles, load_demand_hourly, load_weather, load_weather_extra,
                    load_real_5min, load_weather_gfs_day0, load_weather_jma)
 
 BLACKOUT_DAYS = [pd.Timestamp("2025-04-28").date(), pd.Timestamp("2025-04-29").date()]
@@ -65,8 +65,9 @@ class Dataset:
 def morning9(real5: pd.Series) -> pd.Series:
     """Mean of the 5-minute samples stamped 09:00..LAST_5MIN_LOCAL (local time), by local date."""
     loc = real5.index.tz_convert(TZ)
-    hm = loc.strftime("%H:%M")
-    m = (hm >= "09:00") & (hm <= LAST_5MIN_LOCAL)
+    hm = loc.hour * 60 + loc.minute                       # same test as comparing "%H:%M" strings
+    h1, m1 = map(int, LAST_5MIN_LOCAL.split(":"))
+    m = np.asarray((hm >= 9 * 60) & (hm <= h1 * 60 + m1))
     g = real5[m].groupby(pd.to_datetime(loc[m].date))
     out = g.mean().where(g.count() >= 6)
     return out[~out.index.isin(pd.to_datetime(BLACKOUT_DAYS))]
@@ -146,8 +147,12 @@ def load_dataset(end=None, asof=None) -> Dataset:
     5-minute demand samples stamped after t are dropped, REE's own forecast and schedule are blanked, and
     stitched latest-run weather newer than t - OBS_MARGIN_H is blanked (those hours are still being replaced
     by newer runs)."""
+    from concurrent.futures import ThreadPoolExecutor
     from .data import load_ree_5min
-    ree5 = load_ree_5min(end)
+    with ThreadPoolExecutor(5) as ex:     # independent sources: their downloads / file reads overlap
+        jobs = [ex.submit(f, *a) for f, a in ((load_ree_5min, (end,)), (load_weather, (end,)), (load_weather_jma, ()),
+                                              (load_weather_extra, (end,)), (load_weather_gfs_day0, (end,)))]
+        ree5, w_all, jma, extra, g0 = (j.result() for j in jobs)
     if asof is not None:
         ree5 = ree5[ree5.index <= asof].copy()
         ree5[[c for c in ree5.columns if c != "Real"]] = np.nan
@@ -155,10 +160,9 @@ def load_dataset(end=None, asof=None) -> Dataset:
     if end is not None:   # extend the hourly index to the last hour of local day `end`
         stop = (pd.Timestamp(end) + pd.Timedelta(days=1)).tz_localize(TZ).tz_convert("UTC") - pd.Timedelta(hours=1)
         dem = dem.reindex(pd.date_range(dem.index[0], stop, freq="1h"))
-    w = load_weather(end).reindex(dem.index)
-    jma = load_weather_jma()
-    wx = build_wx(w, jma, load_weather_extra(end), dem.index)
-    obs = build_obs(jma, load_weather_gfs_day0(end), dem.index)
+    w = w_all.reindex(dem.index)
+    wx = build_wx(w, jma, extra, dem.index)
+    obs = build_obs(jma, g0, dem.index)
     if asof is not None:
         obs.loc[obs.index > asof - pd.Timedelta(hours=OBS_MARGIN_H), :] = np.nan
     date = local_date(dem.index)
@@ -168,6 +172,7 @@ def load_dataset(end=None, asof=None) -> Dataset:
     y[date.isin(BLACKOUT_DAYS).values] = np.nan
     y = _causal_fill(y)
     m9 = morning9(load_real_5min(end, ree5))
+    _flush_bundles()
     ds = Dataset(dem, y, y_raw, valid, w, wx, obs, date, m9)
     if asof is not None:
         audit_asof(ds, asof)

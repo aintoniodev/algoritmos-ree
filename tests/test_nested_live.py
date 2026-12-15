@@ -144,6 +144,19 @@ def offline(monkeypatch):
     load_dataset.cache_clear()
 
 
+@pytest.fixture(scope="module")
+def clean_issue():
+    """live.issue(LIVE_DAY, E) on the untouched cache: the reference several live tests compare against (computed
+    once; each test that needs it used to recompute the identical call)."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("GRIDFC_OFFLINE", "1")
+        load_dataset.cache_clear()
+        try:
+            return live.issue(LIVE_DAY, emission_time(LIVE_DAY))
+        finally:
+            load_dataset.cache_clear()
+
+
 def test_live_dataset_holds_nothing_stamped_after_issue_time(offline):
     E = emission_time(LIVE_DAY)
     ds = load_dataset(end=LIVE_DAY, asof=E)
@@ -166,10 +179,10 @@ def test_audit_fails_if_post_issue_data_reaches_a_live_dataset(offline):
             audit_asof(dataclasses.replace(clean, **{field: value}), E)
 
 
-def test_live_forecast_is_identical_when_everything_after_issue_time_is_garbage(offline):
+def test_live_forecast_is_identical_when_everything_after_issue_time_is_garbage(offline, clean_issue):
     """FAILS if gridfc.live reads any datum stamped after the issue time: the forecast would move."""
     E = emission_time(LIVE_DAY)
-    out0, wx0, meta0 = live.issue(LIVE_DAY, E)
+    out0, wx0, meta0 = clean_issue
     load_dataset.cache_clear()
     for k, f in _garbage_after(E, LIVE_DAY).items():
         offline.setattr(D, k, f)
@@ -179,17 +192,17 @@ def test_live_forecast_is_identical_when_everything_after_issue_time_is_garbage(
     assert np.array_equal(wx0.values, wx1.values, equal_nan=True) and meta0["weights"] == meta1["weights"]
 
 
-def test_live_run_later_than_issue_time_still_cuts_data_at_issue_time(offline):
+def test_live_run_later_than_issue_time_still_cuts_data_at_issue_time(offline, clean_issue):
     E = emission_time(LIVE_DAY)
-    a, _, m0 = live.issue(LIVE_DAY, E, with_baseline=False)
+    a, m0 = clean_issue[0][["gridfc_mw"]], clean_issue[2]
     load_dataset.cache_clear()
     b, _, m1 = live.issue(LIVE_DAY, E + pd.Timedelta(hours=7), with_baseline=False)
     assert np.allclose(a.values, b.values, rtol=0, atol=1e-6) and m1["late"] and not m0["late"]
 
 
-def test_live_matches_the_backtest_forecast_of_the_same_day(offline, ds):
+def test_live_matches_the_backtest_forecast_of_the_same_day(offline, ds, clean_issue):
     """Replaying a backtest day through gridfc.live gives the backtest forecast (same code, same data age)."""
-    out, _, _ = live.issue(LIVE_DAY, emission_time(LIVE_DAY), with_baseline=False)
+    out = clean_issue[0]
     p, _, _ = nested.nested_blend(POOL, "2026-11", "2026-11", ds, verbose=False)
     assert np.allclose(out["gridfc_mw"].values, p.reindex(out.index).values, rtol=0, atol=1e-3)
 

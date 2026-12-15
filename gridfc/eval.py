@@ -32,9 +32,11 @@ REFIT_LAG_DAYS = 2   # model used from day M-01 is fitted on dates <= M-01 minus
 LIVE_MONTH = None    # set by gridfc.live: the running month is never read from / written to the forecast cache
 
 
-def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=True, model=None) -> pd.Series:
-    """Walk-forward predictions of `name` for one calendar month (cached)."""
+def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=True, model=None, days=None) -> pd.Series:
+    """Walk-forward predictions of `name` for one calendar month (cached).  `days` (running month of a live run
+    only): forecast just these days of it; each day's forecast does not depend on the other days predicted."""
     live = LIVE_MONTH is not None and month >= LIVE_MONTH
+    assert days is None or live, "a partial month is never cached"
     use_cache = use_cache and not live
     first, last = month.start_time.date(), month.end_time.date()
     if last >= TEST_START and not allow_test:
@@ -47,7 +49,8 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
         p = mdl.predict_month(ds, month, allow_test)
     else:
         mdl = _fit(name, month, mdl, ds, first - dt.timedelta(days=REFIT_LAG_DAYS), reuse=live)
-        p = mdl.predict(ds, days_in(ds, first, last if LIVE_MONTH is not None else min(last, TEST_END)))
+        todo = days_in(ds, first, last if LIVE_MONTH is not None else min(last, TEST_END))
+        p = mdl.predict(ds, todo if days is None else [d for d in todo if d in set(days)])
     p = p.rename("p")
     if not live:
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -58,10 +61,17 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
 def _fit(name, month, mdl, ds, train_end, reuse):
     """Fit; in live operation the fitted model of the running month is kept on disk.  The fit only reads dates
     <= first day of the month minus 2 days, so it is the same on every day of the month: `--prepare` pays for
-    it once and the 09:50 run only predicts.  Never reused in tests (GRIDFC_OFFLINE)."""
+    it once and the 09:50 run only predicts.  Never reused from disk in tests (GRIDFC_OFFLINE); a model that
+    prefit_live has just fitted on this same dataset is used as is."""
     import os
     import pickle
     f = ROOT / "data" / "live_models" / f"{name}_{month}.pkl"
+    pre = _PREFIT.pop((name, month), None) if reuse else None
+    if pre is not None and pre[0] is ds:          # fitted by prefit_live on this very dataset
+        if not os.environ.get("GRIDFC_OFFLINE"):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(pre[1])
+        return pickle.loads(pre[1])
     if reuse and not os.environ.get("GRIDFC_OFFLINE"):
         if f.exists():
             try:
@@ -76,6 +86,44 @@ def _fit(name, month, mdl, ds, train_end, reuse):
             f.unlink(missing_ok=True)
         return mdl
     return mdl.fit(ds, train_end)
+
+
+_PREFIT: dict = {}     # (name, month) -> (dataset, pickled model) fitted by prefit_live for the running month
+_PREFIT_DS = None
+
+
+def _prefit_init(ds):
+    global _PREFIT_DS
+    _PREFIT_DS = ds
+
+
+def _prefit_one(args):
+    import pickle
+    name, train_end = args
+    return pickle.dumps(REGISTRY[name]().fit(_PREFIT_DS, train_end))
+
+
+def prefit_live(names, month: pd.Period, ds, workers=4) -> list:
+    """Live: fit the running month's models in parallel processes (at most `workers`) instead of one after the
+    other inside `_fit`.  Each model is fitted by the same `fit` call on the same dataset (sent to the child) and
+    comes back pickled, exactly as `_fit` stores it for the later runs of the month; `_fit` then takes it from
+    here.  Models already on disk are not refitted (never under GRIDFC_OFFLINE, where `_fit` never reuses).
+    Returns the names fitted."""
+    import multiprocessing as mp
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    offline = bool(os.environ.get("GRIDFC_OFFLINE"))
+    todo = [n for n in dict.fromkeys(names) if not hasattr(REGISTRY[n](), "predict_month")
+            and (offline or not (ROOT / "data" / "live_models" / f"{n}_{month}.pkl").exists())]
+    if len(todo) < 2:
+        return []
+    train_end = month.start_time.date() - dt.timedelta(days=REFIT_LAG_DAYS)
+    # spawn, not fork: the parent may already hold OpenMP / BLAS thread pools, which do not survive a fork
+    with ProcessPoolExecutor(min(workers, len(todo)), mp_context=mp.get_context("spawn"),
+                             initializer=_prefit_init, initargs=(ds,)) as ex:
+        for n, blob in zip(todo, ex.map(_prefit_one, [(n, train_end) for n in todo])):
+            _PREFIT[(n, month)] = (ds, blob)
+    return todo
 
 
 def split_preds(name, split, ds, allow_test=False, use_cache=True, verbose=False) -> pd.Series:
@@ -135,7 +183,9 @@ def nested_frame(start, end, pool=None, workers=4, verbose=True) -> pd.DataFrame
     ds = load_dataset()
     pool = list(pool or POOL)
     scored = pd.period_range(start, end, freq="M")
-    nested.ensure_preds([BASELINE, OLD_BEST, REE], scored, workers, verbose)
+    # one process pool for the references and the candidates (incl. their burn-in months)
+    nested.ensure_preds(pool, pd.period_range(scored[0] - nested.BURN_IN, scored[-1], freq="M"), workers, verbose,
+                        also=[([BASELINE, OLD_BEST, REE], scored)])
     refs = nested.candidate_frame([BASELINE, OLD_BEST, REE], scored, ds)
     p, W, L = nested.nested_blend(pool, start, end, ds, workers=workers, verbose=verbose)
     df = pd.DataFrame({"y": ds.y_raw.where(ds.valid), "openstef": refs[BASELINE], "gridfc_old": refs[OLD_BEST],

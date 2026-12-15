@@ -21,7 +21,9 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 warnings.filterwarnings("ignore")
 
 REGISTRY: dict[str, callable] = {}
-N_JOBS = 6
+N_JOBS = 2   # LightGBM threads per fit.  With force_col_wise the trees do not depend on it (each feature's histogram
+             # is summed in row order by one thread): 1, 2 and 6 threads give bit-identical forecasts, and 2 is
+             # the fastest on a shared machine (measured 12 s vs 216 s for 6 under load).
 
 
 def register(name, factory):
@@ -65,6 +67,25 @@ OPENSTEF_WX = {  # OpenSTEF default column name -> Open-Meteo variable (GFS 48h-
 }
 
 
+def _patch_openstef():
+    """OpenSTEF 4.10 looks up the hourly standard deviation one timestamp at a time, and each lookup formats the
+    lead time through a freshly built pydantic TypeAdapter (most of the time of a fit).  Same lookup, vectorized:
+    the values are the same floats, taken from the same table."""
+    from openstef_models.transforms.postprocessing import confidence_interval_applicator as ci
+    if getattr(ci, "_gridfc_fast", False) or not hasattr(ci, "_apply_hourly_stdev"):
+        return
+    orig = ci._apply_hourly_stdev
+
+    def fast(index, stdev_pivot, horizon):
+        if not len(index):
+            return orig(index=index, stdev_pivot=stdev_pivot, horizon=horizon)
+        col = stdev_pivot[str(horizon)]
+        return pd.Series(data=col.loc[index.hour].to_numpy(dtype=float), index=index, name="stdev")
+
+    ci._apply_hourly_stdev = fast
+    ci._gridfc_fast = True
+
+
 class OpenSTEF(Model):
     """OpenSTEF 4.10 `create_forecasting_workflow(ForecastingWorkflowConfig(...))`, everything at its default
     except what the data forces: sample_interval=1h, location=Madrid/ES, mlflow_storage=None.
@@ -95,6 +116,7 @@ class OpenSTEF(Model):
     def fit(self, ds, train_end):
         from openstef_core.datasets import TimeSeriesDataset
         from openstef_models.presets import create_forecasting_workflow
+        _patch_openstef()
         df = self._frame(ds)
         tr = df[(ds.date <= train_end).values]
         if self.train_from is not None:
@@ -105,6 +127,7 @@ class OpenSTEF(Model):
 
     def predict(self, ds, days):
         from openstef_core.datasets import TimeSeriesDataset
+        _patch_openstef()
         df = self._frame(ds)
         outs = []
         for d in days:
@@ -125,10 +148,15 @@ _FEAT_CACHE: dict = {}
 
 
 def features_for(ds, cfg):
+    """build_features(ds, cfg), once per dataset object.  The entry remembers its dataset by weak reference: an id
+    can be reused by a new dataset once the old one is freed (tests build many corrupted copies), and a frame of
+    another dataset must never be served."""
+    import weakref
     k = (id(ds), cfg)
-    if k not in _FEAT_CACHE:
-        _FEAT_CACHE[k] = build_features(ds, cfg)
-    return _FEAT_CACHE[k]
+    hit = _FEAT_CACHE.get(k)
+    if hit is None or hit[0]() is not ds:
+        hit = _FEAT_CACHE[k] = (weakref.ref(ds), build_features(ds, cfg))
+    return hit[1]
 
 
 class GBM(Model):
@@ -164,7 +192,9 @@ class GBM(Model):
         for s in self.seeds:
             if self.lib == "lgb":
                 import lightgbm as lgb
-                self.models.append(lgb.LGBMRegressor(**self.params, random_state=s).fit(tr[self.cols], y, sample_weight=w))
+                # force_col_wise: skips LightGBM's row-/col-wise timing probe; the trees are the same
+                self.models.append(lgb.LGBMRegressor(**{"force_col_wise": True, **self.params}, random_state=s)
+                                   .fit(tr[self.cols], y, sample_weight=w))
             else:
                 import xgboost as xgb
                 xp = {k: v for k, v in self.params.items() if k not in ("num_leaves", "min_child_samples", "subsample_freq", "verbose")}
@@ -203,7 +233,7 @@ class ResidualStage(Model):
         self.base, self.start, self.min_train_days = base, pd.Period(start, "M"), min_train_days
         self.params = dict(objective="l2", n_estimators=400, learning_rate=0.02, num_leaves=15, min_child_samples=60,
                            subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=5.0, verbose=-1,
-                           n_jobs=N_JOBS, random_state=0)
+                           n_jobs=6, random_state=0)   # 6 as before (not col-wise forced: kept as it was)
         if params:
             self.params.update(params)
 

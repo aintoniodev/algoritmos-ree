@@ -87,7 +87,10 @@ def _fit_mlp(A, Y, w, hidden, alpha, seed):
     """scikit-learn MLP (no sample weights): recency weighting by resampling the training days with probability
     proportional to their weight.  Fixed number of epochs; no early stopping, so no data is held out."""
     from sklearn.neural_network import MLPRegressor
+    from threadpoolctl import threadpool_limits
     rng = np.random.default_rng(seed)
     pick = rng.choice(len(A), size=len(A), replace=True, p=w / w.sum())
-    return MLPRegressor(hidden_layer_sizes=hidden, alpha=alpha, learning_rate_init=1e-3, max_iter=60, batch_size=64,
-                        early_stopping=False, random_state=seed, tol=0.0, n_iter_no_change=1000).fit(A[pick], Y[pick] * 100)
+    # ~25k matmuls of 64 rows: one BLAS thread is ~15x faster than many threads fighting over them
+    with threadpool_limits(1, user_api="blas"):
+        return MLPRegressor(hidden_layer_sizes=hidden, alpha=alpha, learning_rate_init=1e-3, max_iter=60, batch_size=64,
+                            early_stopping=False, random_state=seed, tol=0.0, n_iter_no_change=1000).fit(A[pick], Y[pick] * 100)

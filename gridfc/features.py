@@ -20,7 +20,7 @@ import pandas as pd
 
 from .calendar import holiday_table
 from .data import TZ
-from .dataset import CITY_NAMES, Dataset, demand_cutoff, obs_cutoff
+from .dataset import CITY_NAMES, DEMAND_MARGIN_H, EMISSION_HOUR_LOCAL, OBS_MARGIN_H, Dataset
 
 META = ("y", "valid", "date", "ref")
 # From this local date REE's real-time "Real" demand includes its estimate of behind-the-meter solar
@@ -56,10 +56,19 @@ class FeatureConfig:
         return replace(self, **kw)
 
 
+def _row_cutoffs(ds: Dataset, margin_h: int) -> pd.Series:
+    """Per row: issue time of the row's target day minus `margin_h` hours (naive UTC).  Same values as
+    dataset.demand_cutoff / obs_cutoff called date by date, computed once per distinct date: 10:00 Madrid is
+    never inside a DST gap or overlap, so the whole array localizes at once."""
+    u = pd.unique(ds.date.values)
+    loc = pd.DatetimeIndex(pd.to_datetime(u)) - pd.Timedelta(days=1) + pd.Timedelta(hours=EMISSION_HOUR_LOCAL)
+    cut = loc.tz_localize(TZ).tz_convert("UTC").tz_localize(None) - pd.Timedelta(hours=margin_h)
+    return pd.Series(cut.values[pd.Index(u).get_indexer(ds.date.values)], index=ds.index)
+
+
 def cutoff_times(ds: Dataset) -> pd.Series:
     """Per row: newest demand hour-start usable for that row's target day (naive UTC)."""
-    cm = {x: demand_cutoff(x).tz_localize(None) for x in ds.date.unique()}
-    return pd.Series(ds.date.map(cm).values, index=ds.index)
+    return _row_cutoffs(ds, DEMAND_MARGIN_H)
 
 
 def lag(y: pd.Series, hours: int, cut: pd.Series) -> pd.Series:
@@ -68,23 +77,40 @@ def lag(y: pd.Series, hours: int, cut: pd.Series) -> pd.Series:
     return y.shift(hours).where(src.values <= cut.values)
 
 
-def lag_local(y: pd.Series, days: int, ds: Dataset) -> pd.Series:
+class _LocalClock:
+    """What every local-day lag of one dataset shares: the local wall-clock index (first pass of the repeated
+    autumn hour kept), the D-1 08:00 limit of each row and the UTC cut-offs.  Built once per feature frame."""
+
+    def __init__(self, ds: Dataset, cut: pd.Series = None, D: pd.DatetimeIndex = None):
+        self.index = ds.index
+        self.loc = ds.index.tz_convert(TZ).tz_localize(None)
+        first = ~self.loc.duplicated(keep="first")
+        self.uniq, self.pos = self.loc[first], np.flatnonzero(first)
+        D = pd.to_datetime(ds.date.values) if D is None else D
+        self.limit = (D - pd.Timedelta(days=1) + pd.Timedelta(hours=MORNING_LAST_HOUR)).values
+        self.cut = cutoff_times(ds) if cut is None else cut
+
+    def lag(self, y: pd.Series, days: int) -> pd.Series:
+        assert y.index is self.index or y.index.equals(self.index)
+        src = self.loc - pd.Timedelta(days=days)
+        k = self.uniq.get_indexer(src)
+        yv = y.values
+        v = pd.Series(np.where(k >= 0, yv[self.pos[np.maximum(k, 0)]], np.nan), index=y.index)
+        v = v.where(src.values <= self.limit)
+        return v.fillna(lag(y, 24 * days, self.cut))
+
+
+def lag_local(y: pd.Series, days: int, ds: Dataset, clock: _LocalClock = None) -> pd.Series:
     """y at the same local wall-clock hour `days` days earlier; NaN if that hour starts after D-1 08:00 local.
     Falls back to the UTC-hour lag where the local hour does not exist (spring DST change)."""
-    loc = y.index.tz_convert(TZ).tz_localize(None)
-    src = loc - pd.Timedelta(days=days)
-    yl = pd.Series(y.values, index=loc)
-    yl = yl[~yl.index.duplicated(keep="first")]
-    v = pd.Series(yl.reindex(src).values, index=y.index)
-    limit = pd.to_datetime(ds.date.values) - pd.Timedelta(days=1) + pd.Timedelta(hours=MORNING_LAST_HOUR)
-    v = v.where(src.values <= limit.values)
-    return v.fillna(lag(y, 24 * days, cutoff_times(ds)))
+    return (clock or _LocalClock(ds)).lag(y, days)
 
 
-def _day_map(daily, dates: pd.Series, k: int):
+def _day_map(daily, dates, k: int):
     """daily[D - k days] broadcast to rows (daily is indexed by naive local date)."""
     assert k >= 2, "whole-day aggregates are only complete at issue time for D-2 and older"
-    return daily.reindex(pd.to_datetime(dates.values) - pd.Timedelta(days=k)).values
+    D = dates if isinstance(dates, pd.DatetimeIndex) else pd.to_datetime(dates.values)
+    return daily.reindex(D - pd.Timedelta(days=k)).values
 
 
 def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.DataFrame:
@@ -92,6 +118,13 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
     cut = cutoff_times(ds)
     tl = idx.tz_convert(TZ)
     D = pd.to_datetime(ds.date.values)
+    clock = _LocalClock(ds, cut, D)
+    memo: dict[int, pd.Series] = {}
+
+    def lag_d(days):          # local-day lag of y, computed once per distance
+        if days not in memo:
+            memo[days] = clock.lag(y, days)
+        return memo[days]
     F: dict[str, np.ndarray] = {}
     mw: list[str] = []   # columns expressed in MW (divided by ref when cfg.relative)
 
@@ -113,10 +146,10 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
 
     # ---------------- demand ----------------
     yd = y.groupby(D).mean()
-    ref = pd.concat([pd.Series(_day_map(yd, ds.date, k)) for k in range(2, 9)], axis=1).mean(axis=1, skipna=False).values
+    ref = pd.concat([pd.Series(_day_map(yd, D, k)) for k in range(2, 9)], axis=1).mean(axis=1, skipna=False).values
     for L in cfg.lags:
-        F[f"lag_{L}"] = (lag_local(y, L // 24, ds) if cfg.local_lags else lag(y, L, cut)).values; mw.append(f"lag_{L}")
-    l24 = lag_local(y, 1, ds) if cfg.local_lags else lag(y, 24, cut)
+        F[f"lag_{L}"] = (lag_d(L // 24) if cfg.local_lags else lag(y, L, cut)).values; mw.append(f"lag_{L}")
+    l24 = lag_d(1) if cfg.local_lags else lag(y, 24, cut)
     F["lag_24"] = l24.values; mw.append("lag_24")
     wk = np.column_stack([F[f"lag_{l}"] for l in (168, 336, 504, 672) if f"lag_{l}" in F])
     F["lag_wk_mean"], F["lag_wk_min"], F["lag_wk_max"] = wk.mean(1), wk.min(1), wk.max(1)
@@ -124,22 +157,22 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
     if cfg.day_levels:
         ydmin, ydmax = y.groupby(D).min(), y.groupby(D).max()
         for k in (2, 3, 7, 8, 14):
-            F[f"dmean_m{k}"] = _day_map(yd, ds.date, k); mw.append(f"dmean_m{k}")
-        F["dmin_m2"], F["dmax_m2"] = _day_map(ydmin, ds.date, 2), _day_map(ydmax, ds.date, 2)
-        F["dmin_m7"], F["dmax_m7"] = _day_map(ydmin, ds.date, 7), _day_map(ydmax, ds.date, 7)
+            F[f"dmean_m{k}"] = _day_map(yd, D, k); mw.append(f"dmean_m{k}")
+        F["dmin_m2"], F["dmax_m2"] = _day_map(ydmin, D, 2), _day_map(ydmax, D, 2)
+        F["dmin_m7"], F["dmax_m7"] = _day_map(ydmin, D, 7), _day_map(ydmax, D, 7)
         mw += ["dmin_m2", "dmax_m2", "dmin_m7", "dmax_m7"]
-        ref_prev = pd.concat([pd.Series(_day_map(yd, ds.date, k)) for k in range(9, 16)], axis=1).mean(axis=1).values
+        ref_prev = pd.concat([pd.Series(_day_map(yd, D, k)) for k in range(9, 16)], axis=1).mean(axis=1).values
         F["ref_trend"] = ref / ref_prev
-        F["ref_yoy"] = ref / pd.concat([pd.Series(_day_map(yd, ds.date, k)) for k in range(362, 369)], axis=1).mean(axis=1).values
+        F["ref_yoy"] = ref / pd.concat([pd.Series(_day_map(yd, D, k)) for k in range(362, 369)], axis=1).mean(axis=1).values
     if cfg.similar_day:
-        Lk = np.column_stack([lag_local(y, k, ds).values for k in range(2, 9)])     # columns: 2..8 days back
+        Lk = np.column_stack([lag_d(k).values for k in range(2, 9)])     # columns: 2..8 days back
         dow = tl.dayofweek.values
         for nm, k in (("lag_sun", (dow + 1) % 7), ("lag_sat", (dow + 2) % 7)):
             k = np.where(k < 2, k + 7, k)
             F[nm] = Lk[np.arange(len(idx)), k - 2]; mw.append(nm)
     if cfg.yearly:
-        ly = np.nanmean(np.column_stack([lag_local(y, k, ds).values for k in (357, 364, 371)]), axis=1)
-        ref_y = pd.concat([pd.Series(_day_map(yd, ds.date, k)) for k in range(361, 368)], axis=1).mean(axis=1).values
+        ly = np.nanmean(np.column_stack([lag_d(k).values for k in (357, 364, 371)]), axis=1)
+        ref_y = pd.concat([pd.Series(_day_map(yd, D, k)) for k in range(361, 368)], axis=1).mean(axis=1).values
         F["lag_y1_rel"] = ly / ref_y
     if cfg.morning:
         # D-1 local hours 0..8 (hour-start <= 08:00 local = issue time - 2 h)
@@ -176,7 +209,7 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
             sel = (lh >= h0) & (lh <= h1)
             b = y[sel].groupby(D[sel]).mean()
             for k in (2, 3, 7):
-                F[f"blk_{nm}_m{k}"] = _day_map(b, ds.date, k); mw.append(f"blk_{nm}_m{k}")
+                F[f"blk_{nm}_m{k}"] = _day_map(b, D, k); mw.append(f"blk_{nm}_m{k}")
         for k in (2, 3, 7):
             F[f"dip_m{k}"] = F[f"blk_midday_m{k}"] / F[f"blk_mpeak_m{k}"]
             F[f"evr_m{k}"] = F[f"blk_eve_m{k}"] / F[f"blk_mpeak_m{k}"]
@@ -236,17 +269,17 @@ def build_features(ds: Dataset, cfg: FeatureConfig = FeatureConfig()) -> pd.Data
         F["dcc_blend"] = (wx["cc_blend"] - wx["cc_gfs"]).values
     if cfg.obs_wx and cfg.temp != "none":
         # obs-like weather (stitched latest runs) of past days, valid time <= issue time - 8 h
-        oc = pd.Series(ds.date.map({x: obs_cutoff(x).tz_localize(None) for x in ds.date.unique()}).values, index=idx)
+        oc = _row_cutoffs(ds, OBS_MARGIN_H)
         ob = ds.obs
         od = ob.groupby(D).mean()                                   # daily means by local date (only D-2.. used)
-        refw = lambda col: pd.concat([pd.Series(_day_map(od[col], ds.date, k)) for k in range(2, 9)], axis=1).mean(axis=1).values
+        refw = lambda col: pd.concat([pd.Series(_day_map(od[col], D, k)) for k in range(2, 9)], axis=1).mean(axis=1).values
         F["dT_obs_m2"] = F["temp"] - lag(ob["t"], 48, oc).values
         F["dT_obs_m7"] = F["temp"] - lag(ob["t"], 168, oc).values
-        F["dTd_obs_m2"] = F["temp_dmean"] - _day_map(od["t"], ds.date, 2)
-        F["dTd_obs_m7"] = F["temp_dmean"] - _day_map(od["t"], ds.date, 7)
+        F["dTd_obs_m2"] = F["temp_dmean"] - _day_map(od["t"], D, 2)
+        F["dTd_obs_m7"] = F["temp_dmean"] - _day_map(od["t"], D, 7)
         F["dTd_obs_ref"] = F["temp_dmean"] - refw("t")
         F["tobs_ref"] = refw("t")
-        F["fc_bias_m2"] = _day_map(od["t"], ds.date, 2) - td["mean"].reindex(D - pd.Timedelta(days=2)).values
+        F["fc_bias_m2"] = _day_map(od["t"], D, 2) - td["mean"].reindex(D - pd.Timedelta(days=2)).values
         if "hdd_d" in F:
             F["hdd_obs_ref"], F["cdd_obs_ref"] = F["hdd_d"] - refw("hdd"), F["cdd_d"] - refw("cdd")
         if "sw" in F:
