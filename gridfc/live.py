@@ -34,7 +34,7 @@ from .dataset import emission_time, load_dataset
 
 ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "live"
-BRANCH = "feat/grid-forecast"
+BRANCH = "main"
 BASELINE = "openstef_xgboost_2016"
 MIN_DAYS = 30                 # PREREG.md: nothing is declared before 30 scored prospective days
 COUNT_FROM = "2026-12-16"     # PREREG-3.md: first target day issued with the merged code; earlier days apart

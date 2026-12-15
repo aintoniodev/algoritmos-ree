@@ -20,7 +20,7 @@ if [[ ! -d "$OUT/.git" && ! -f "$OUT/.git" ]]; then
     git -C "$DIR" worktree add -q "$OUT" -B live/intraday-rich origin/live/intraday-rich
   else
     git -C "$DIR" worktree add -q --orphan -b live/intraday-rich "$OUT"
-    printf '# gridfc intradía rich: emisiones en vivo\n\nUna emisión por fichero, AAAA-MM-DD/HHMM.csv. Reglas en grid-forecast/PREREG-intraday-rich.md (rama feat/grid-forecast).\n' > "$OUT/README.md"
+    printf '# gridfc intradía rich: emisiones en vivo\n\nUna emisión por fichero, AAAA-MM-DD/HHMM.csv. Reglas en PREREG-intraday-rich.md (rama main de algoritmos-ree).\n' > "$OUT/README.md"
     git -C "$OUT" add README.md && git -C "$OUT" commit -q -m "intraday-rich: start"
     git -C "$OUT" push -q -u origin live/intraday-rich
   fi
