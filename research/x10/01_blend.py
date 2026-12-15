@@ -1,8 +1,10 @@
 """Is there anything left in the blend?  No refits: only the candidates' cached walk-forward forecasts.
-    uv run python research/x10/01_blend.py"""
+uv run python research/x10/01_blend.py"""
+
 import numpy as np
 
-from lab import POOL, frame, load_dataset, nested_blend, report
+from gridfc.dataset import load_dataset
+from lab import POOL, frame, nested_blend, report
 
 ds, ref = load_dataset(), frame()
 print(report("committed pool (reproduction)", nested_blend(POOL, ds), ref))

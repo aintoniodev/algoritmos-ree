@@ -2,14 +2,14 @@
 price, wind and solar output of the same day (all unknown at issue time: a diagnostic of what is missing).
 Downloads ESIOS 600 / 551 / 1295 once into data/esios/ (hourly means, 2022-01..2026-11).
     uv run python research/x10/05_price_wind.py"""
+
 import time
 
 import pandas as pd
 import requests
 
-from lab import DATA, TZ, frame
-
 from gridfc import esios as E
+from lab import DATA, TZ, frame
 
 
 def hist(ind, start="2022-01", end="2026-11", geo=None) -> pd.Series:
@@ -17,16 +17,30 @@ def hist(ind, start="2022-01", end="2026-11", geo=None) -> pd.Series:
     for p in pd.period_range(start, end, freq="M"):
         f = DATA / "esios" / str(ind) / f"{p}.parquet"
         if not f.exists():
-            q = {"start_date": f"{p.start_time:%Y-%m-%d}T00:00", "end_date": f"{p.end_time:%Y-%m-%d}T23:59",
-                 "time_trunc": "hour", "time_agg": "average"}
+            q = {
+                "start_date": f"{p.start_time:%Y-%m-%d}T00:00",
+                "end_date": f"{p.end_time:%Y-%m-%d}T23:59",
+                "time_trunc": "hour",
+                "time_agg": "average",
+            }
             if geo:
                 q["geo_ids[]"] = geo
-            r = requests.get(E.API.format(ind), params=q, timeout=90, headers={
-                "Accept": "application/json; application/vnd.esios-api-v1+json", "x-api-key": E.token(), "User-Agent": "research-client/0.1"})
+            r = requests.get(
+                E.API.format(ind),
+                params=q,
+                timeout=90,
+                headers={
+                    "Accept": "application/json; application/vnd.esios-api-v1+json",
+                    "x-api-key": E.token(),
+                    "User-Agent": "research-client/0.1",
+                },
+            )
             if r.status_code != 200:
-                raise RuntimeError(f"ESIOS {ind}: HTTP {r.status_code}")      # body not echoed
+                raise RuntimeError(f"ESIOS {ind}: HTTP {r.status_code}")  # body not echoed
             v = r.json()["indicator"]["values"]
-            s = pd.Series([x["value"] for x in v], index=pd.to_datetime([x["datetime_utc"] for x in v], utc=True), dtype=float)
+            s = pd.Series(
+                [x["value"] for x in v], index=pd.to_datetime([x["datetime_utc"] for x in v], utc=True), dtype=float
+            )
             f.parent.mkdir(parents=True, exist_ok=True)
             s[~s.index.duplicated()].sort_index().rename(f"esios_{ind}").to_frame().to_parquet(f)
             time.sleep(0.3)
@@ -45,4 +59,10 @@ for n, (ind, geo) in {"price": (600, 3), "wind": (551, None), "solar_pv": (1295,
 D = D.dropna()
 print(f"{len(D)} days; correlation of gridfc's daily relative error with:")
 print(D.corr()["rel_err"].drop("rel_err").round(3).to_string())
-print("by year:", {c: D.groupby(D.index.year)[["rel_err", c]].corr().unstack().iloc[:, 1].round(2).to_dict() for c in ("price_vs_week", "wind_vs_week")})
+print(
+    "by year:",
+    {
+        c: D.groupby(D.index.year)[["rel_err", c]].corr().unstack().iloc[:, 1].round(2).to_dict()
+        for c in ("price_vs_week", "wind_vs_week")
+    },
+)

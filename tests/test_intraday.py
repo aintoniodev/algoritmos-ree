@@ -9,7 +9,9 @@ from gridfc_intraday import core, live
 def _toy(days=4, seed=0):
     rng = np.random.default_rng(seed)
     i5 = pd.date_range("2026-03-01", periods=days * 288, freq="5min", tz="UTC")
-    real = pd.Series(30000 + 3000 * np.sin(np.arange(len(i5)) / 288 * 2 * np.pi) + rng.normal(0, 200, len(i5)), index=i5)
+    real = pd.Series(
+        30000 + 3000 * np.sin(np.arange(len(i5)) / 288 * 2 * np.pi) + rng.normal(0, 200, len(i5)), index=i5
+    )
     base = real.groupby(real.index.floor("1h")).mean() + rng.normal(0, 300, days * 24)
     return real, base
 
@@ -26,7 +28,7 @@ def test_features_ignore_every_sample_after_the_cut():
     bad = real.copy()
     bad[bad.index > tau - core.LAG] = 1e9
     assert core.features(bad[bad.index <= tau - core.LAG], base).loc[H].equals(clean)
-    assert core.features(real, base).loc[H].equals(clean)            # later samples never enter the row of H
+    assert core.features(real, base).loc[H].equals(clean)  # later samples never enter the row of H
 
 
 def test_live_issue_is_identical_when_everything_after_the_cut_is_garbage():
@@ -48,6 +50,7 @@ def test_targets_start_after_the_issue_time():
 
 def test_backtest_training_rows_never_see_the_scored_month():
     from gridfc_intraday import backtest
+
     idx = pd.date_range("2025-01-01", "2025-03-31 23:00", freq="1h", tz="UTC")
     F = pd.DataFrame(1.0, index=idx, columns=core.FEATURES)
     T = pd.DataFrame(1.0, index=idx, columns=list(core.HORIZONS))

@@ -1,4 +1,5 @@
 """Leak and robustness tests of gridfc_intraday.rich (the research model; core is tested in test_intraday.py)."""
+
 import json
 
 import numpy as np
@@ -15,7 +16,9 @@ CUT = TAU - core.LAG
 def _toy(days=60, seed=0):
     rng = np.random.default_rng(seed)
     i5 = pd.date_range("2026-02-01", periods=days * 288, freq="5min", tz="UTC")
-    real = pd.Series(30000 + 3000 * np.sin(np.arange(len(i5)) / 288 * 2 * np.pi) + rng.normal(0, 200, len(i5)), index=i5)
+    real = pd.Series(
+        30000 + 3000 * np.sin(np.arange(len(i5)) / 288 * 2 * np.pi) + rng.normal(0, 200, len(i5)), index=i5
+    )
     base = real.groupby(real.index.floor("1h")).mean() + rng.normal(0, 300, days * 24)
     return real, base
 
@@ -28,8 +31,12 @@ def toy():
     T = rich.targets(y, base, F.index)
     a = pd.Timestamp("2026-03-15", tz="UTC")
     tr = F.index + pd.Timedelta(hours=6) < a
-    model = rich.merge({h: rich.fit(F[tr], T[tr], now=a, fset="rich" if h % 2 else "smooth", alpha=30.0, halflife=365.0)
-                        for h in core.HORIZONS})
+    model = rich.merge(
+        {
+            h: rich.fit(F[tr], T[tr], now=a, fset="rich" if h % 2 else "smooth", alpha=30.0, halflife=365.0)
+            for h in core.HORIZONS
+        }
+    )
     return real, base, model
 
 
@@ -45,7 +52,7 @@ def test_feature_row_ignores_samples_after_the_cut_and_base_after_h_plus_6(toy):
     seen = rich.features(real[real.index <= CUT], base[base.index <= H + pd.Timedelta(hours=6)]).loc[H]
     bad_r, bad_b = _garbage(real, base)
     pd.testing.assert_series_equal(rich.features(bad_r[bad_r.index <= CUT], bad_b).loc[H], seen)
-    pd.testing.assert_series_equal(rich.features(real, base).loc[H], seen)    # the backtest's row of H is the same
+    pd.testing.assert_series_equal(rich.features(real, base).loc[H], seen)  # the backtest's row of H is the same
 
 
 def test_rich_live_issue_is_identical_when_everything_after_the_cut_is_garbage(toy):
@@ -72,7 +79,7 @@ def test_a_missing_sample_does_not_kill_the_issue(toy):
     d = live.issue(TAU, pd.DataFrame({"Real": gap, "Prevista": gap}), base, model, "rich")
     assert d["intradia_mw"].notna().all()
     core_d = live.issue(TAU, pd.DataFrame({"Real": gap, "Prevista": gap}), base, live.load_coef())
-    assert core_d["intradia_mw"].isna().all()       # the preregistered core model is left as it is (flaw a)
+    assert core_d["intradia_mw"].isna().all()  # the preregistered core model is left as it is (flaw a)
 
 
 def test_blackout_samples_never_reach_a_feature(toy):

@@ -11,27 +11,25 @@
    delta of each of its hand-picked parts.
 Every score is on the hours where the core forecast, REE's Prevista, the base and the measurement all exist.
 """
+
 from __future__ import annotations
 
 import itertools
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
-os.environ.setdefault("GRIDFC_OFFLINE", "1")
+os.environ.setdefault("GRIDFC_OFFLINE", "1")  # before gridfc is imported
 import numpy as np
 import pandas as pd
 
+from gridfc.data import load_ree_5min
+from gridfc.stats import diebold_mariano, weekly_block_bootstrap
+from gridfc_intraday import backtest, rich
+from gridfc_intraday.core import HORIZONS, TZ
+
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from gridfc.data import load_ree_5min  # noqa: E402
-from gridfc.stats import diebold_mariano, weekly_block_bootstrap  # noqa: E402
-from gridfc_intraday import backtest, rich  # noqa: E402
-from gridfc_intraday.core import HORIZONS, TZ  # noqa: E402
-
 OUT = ROOT / "data" / "rich_exp"
 ALPHAS = (3.0, 10.0, 30.0, 100.0, 300.0, 1000.0)
 HALFLIVES = (180.0, 365.0, 730.0, np.inf)
@@ -44,6 +42,11 @@ def month_bounds(M):
     a = pd.Timestamp(M.start_time).tz_localize(TZ).tz_convert("UTC")
     b = pd.Timestamp((M + 1).start_time).tz_localize(TZ).tz_convert("UTC")
     return a, b
+
+
+def diff_ci(b):
+    """A bootstrap entry's difference against the first column with its 95 % interval."""
+    return f"{b['diff_vs_first']:+.1f} [{b['diff_lo']:+.1f}, {b['diff_hi']:+.1f}]"
 
 
 def walk(F, T, fset, halflife, alphas, first=FIRST, end=END):
@@ -89,11 +92,11 @@ def main():
 
     # the oracle's extra hand-picked parts: regime flag (2025-12-11) and the three day-ahead pool members
     from gridfc.eval import PRED
+
     D = pd.to_datetime(F.index.tz_convert(TZ).date)
     F["regime"] = (D >= pd.Timestamp("2025-12-11")).astype(float)
-    eh = F["e1"].shift(-1)                                     # complete-hour error against base, at hour H
+    eh = F["e1"].shift(-1)  # complete-hour error against base, at hour H
     yh = base.reindex(F.index) + eh
-    pool_cols = {h: [] for h in HORIZONS}
     pool_common = []
     for n in ("adapt_v2", "day_mlp", "gbm_reg"):
         s = pd.concat([pd.read_parquet(f)["p"] for f in sorted((PRED / n).glob("*.parquet"))]).sort_index()
@@ -110,27 +113,41 @@ def main():
     rich.FEATURE_SETS["rich_pool"] = (rich.RICH + pool_common, per_h)
     rich.FEATURE_SETS["oracle"] = (rich.RICH + ["regime"] + pool_common, per_h)
     _cols = rich.columns
+
     def columns(fset, h):
         c = _cols(fset, h)
         if fset in ("rich_pool", "oracle") and h in (1, 2, 3, 6):
             c += [f"spread_{n}_h{h}" for n in ("adapt_v2", "day_mlp", "gbm_reg")]
         return c
+
     rich.columns = columns
 
     # scoring mask: same hours as the core backtest and REE
     ok = {}
     for h in HORIZONS:
         ti = P0.index + pd.Timedelta(hours=h)
-        ok[h] = (np.isfinite(P0[h].values) & np.isfinite(prev.reindex(ti).values) & np.isfinite(fr["y"].reindex(ti).values)
-                 & np.isfinite(base.reindex(ti).values))
+        ok[h] = (
+            np.isfinite(P0[h].values)
+            & np.isfinite(prev.reindex(ti).values)
+            & np.isfinite(fr["y"].reindex(ti).values)
+            & np.isfinite(base.reindex(ti).values)
+        )
     ok = pd.DataFrame(ok, index=P0.index)
     AE0 = abs_errors(P0, fr).where(ok)
-    REE = pd.DataFrame({h: np.abs(prev.reindex(P0.index + pd.Timedelta(hours=h)).values
-                                  - fr["y"].reindex(P0.index + pd.Timedelta(hours=h)).values) for h in HORIZONS},
-                       index=P0.index).where(ok)
+    REE = pd.DataFrame(
+        {
+            h: np.abs(
+                prev.reindex(P0.index + pd.Timedelta(hours=h)).values
+                - fr["y"].reindex(P0.index + pd.Timedelta(hours=h)).values
+            )
+            for h in HORIZONS
+        },
+        index=P0.index,
+    ).where(ok)
 
     # 1. candidates (cached: data/rich_exp/candidates.pkl; delete it after changing rich.py)
     import pickle
+
     cache = OUT / "candidates.pkl"
     if cache.exists():
         AE, extra = pickle.loads(cache.read_bytes())
@@ -173,8 +190,12 @@ def main():
     picks.to_csv(OUT / "nested_picks.csv", index=False)
 
     # 3. nested choice B: fixed on 2022-04..2023-12, scored 2024-01..2026-11
-    sel = (P0.index >= month_bounds(pd.Period("2022-04", "M"))[0]) & (P0.index < month_bounds(pd.Period("2024-01", "M"))[0])
-    hold = (P0.index >= month_bounds(pd.Period("2024-01", "M"))[0]) & (P0.index < month_bounds(pd.Period("2026-12", "M"))[0])
+    sel = (P0.index >= month_bounds(pd.Period("2022-04", "M"))[0]) & (
+        P0.index < month_bounds(pd.Period("2024-01", "M"))[0]
+    )
+    hold = (P0.index >= month_bounds(pd.Period("2024-01", "M"))[0]) & (
+        P0.index < month_bounds(pd.Period("2026-12", "M"))[0]
+    )
     fixed = {}
     for h in HORIZONS:
         y_t = fr["y"].reindex(P0.index + pd.Timedelta(hours=h)).values
@@ -183,51 +204,101 @@ def main():
         fixed[h] = min(sc, key=sc.get)
 
     # report
-    scored = (P0.index >= month_bounds(pd.Period(START, "M"))[0]) & (P0.index < month_bounds(pd.Period("2026-12", "M"))[0])
+    scored = (P0.index >= month_bounds(pd.Period(START, "M"))[0]) & (
+        P0.index < month_bounds(pd.Period("2026-12", "M"))[0]
+    )
     L = []
+
     def row(name, E, mask):
-        return f"| {name} | " + " | ".join(f"{np.nanmean(E[h].values[mask]):.1f}" for h in HORIZONS) + \
-               f" | {np.nanmean([np.nanmean(E[h].values[mask]) for h in HORIZONS]):.1f} |"
+        return (
+            f"| {name} | "
+            + " | ".join(f"{np.nanmean(E[h].values[mask]):.1f}" for h in HORIZONS)
+            + f" | {np.nanmean([np.nanmean(E[h].values[mask]) for h in HORIZONS]):.1f} |"
+        )
+
     hdr = "| model | h1 | h2 | h3 | h4 | h5 | h6 | avg |\n|---|---|---|---|---|---|---|---|"
-    L += [f"## 2022-04..2026-11 ({int(ok[1].values[scored].sum())} issue hours at h1)", "", hdr,
-          row("core ridge6 (current)", AE0, scored), row("REE Prevista final", REE, scored),
-          row("**rich, nested A (per month, trailing 12 m)**", nested, scored)]
+    L += [
+        f"## 2022-04..2026-11 ({int(ok[1].values[scored].sum())} issue hours at h1)",
+        "",
+        hdr,
+        row("core ridge6 (current)", AE0, scored),
+        row("REE Prevista final", REE, scored),
+        row("**rich, nested A (per month, trailing 12 m)**", nested, scored),
+    ]
     for k, E in extra.items():
         L.append(row(f"{k}, alpha 50, halflife 500 (picked on these months)", E, scored))
-    L += ["", "## 2024-01..2026-11 untouched; configuration chosen on 2022-04..2023-12", "", hdr,
-          row("core ridge6 (current)", AE0, hold), row("REE Prevista final", REE, hold),
-          row("rich, nested A", nested, hold),
-          row("**rich, nested B (fixed per h)**", pd.DataFrame({h: AE[fixed[h]][h] for h in HORIZONS}), hold),
-          "", "nested B picks: " + "; ".join(f"h{h}={k[0]}/hl {k[1]:g}/alpha {k[2]:g}" for h, k in fixed.items())]
-    L += ["", "nested A picks (months per choice): " +
-          "; ".join(f"h{h}: " + ", ".join(f"{a}/{b:g}/{c:g}x{n}" for (a, b, c), n in
-                                           g.groupby(["fset", "halflife", "alpha"]).size().sort_values(ascending=False).head(3).items())
-                    for h, g in picks.groupby("h"))]
+    L += [
+        "",
+        "## 2024-01..2026-11 untouched; configuration chosen on 2022-04..2023-12",
+        "",
+        hdr,
+        row("core ridge6 (current)", AE0, hold),
+        row("REE Prevista final", REE, hold),
+        row("rich, nested A", nested, hold),
+        row("**rich, nested B (fixed per h)**", pd.DataFrame({h: AE[fixed[h]][h] for h in HORIZONS}), hold),
+        "",
+        "nested B picks: " + "; ".join(f"h{h}={k[0]}/hl {k[1]:g}/alpha {k[2]:g}" for h, k in fixed.items()),
+    ]
+    L += [
+        "",
+        "nested A picks (months per choice): "
+        + "; ".join(
+            f"h{h}: "
+            + ", ".join(
+                f"{a}/{b:g}/{c:g}x{n}"
+                for (a, b, c), n in g.groupby(["fset", "halflife", "alpha"])
+                .size()
+                .sort_values(ascending=False)
+                .head(3)
+                .items()
+            )
+            for h, g in picks.groupby("h")
+        ),
+    ]
 
     # DM and bootstrap: nested A over 2022-04..2026-11, nested B over the untouched 2024-01..2026-11
     fixedE = pd.DataFrame({h: AE[fixed[h]][h] for h in HORIZONS})
-    for title, E, mask in (("nested A, 2022-04..2026-11", nested, scored), ("nested B, 2024-01..2026-11 untouched", fixedE, hold)):
-        L += ["", f"## {title}: against core and REE (diff = rich - rival [95 % CI], negative = rich better)", "",
-              "| h | rich | core | diff vs core | DM vs core (p) | REE | diff vs REE | DM vs REE (p) |",
-              "|---|---|---|---|---|---|---|---|"]
+    for title, E, mask in (
+        ("nested A, 2022-04..2026-11", nested, scored),
+        ("nested B, 2024-01..2026-11 untouched", fixedE, hold),
+    ):
+        L += [
+            "",
+            f"## {title}: against core and REE (diff = rich - rival [95 % CI], negative = rich better)",
+            "",
+            "| h | rich | core | diff vs core | DM vs core (p) | REE | diff vs REE | DM vs REE (p) |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
         for h in HORIZONS:
             ti = P0.index[mask] + pd.Timedelta(hours=h)
-            d = pd.DataFrame({"rich": E[h].values[mask], "core": AE0[h].values[mask], "ree": REE[h].values[mask]},
-                             index=ti).dropna()
+            d = pd.DataFrame(
+                {"rich": E[h].values[mask], "core": AE0[h].values[mask], "ree": REE[h].values[mask]}, index=ti
+            ).dropna()
             bs = weekly_block_bootstrap(d[["rich", "core", "ree"]])
             dc, dr = diebold_mariano(d["rich"], d["core"]), diebold_mariano(d["rich"], d["ree"])
-            f = lambda k: f"{bs[k]['diff_vs_first']:+.1f} [{bs[k]['diff_lo']:+.1f}, {bs[k]['diff_hi']:+.1f}]"
-            L.append(f"| {h} | {d.rich.mean():.1f} | {d.core.mean():.1f} | {f('core')} | {dc['dm']:+.1f} ({dc['p']:.2g}) | "
-                     f"{d.ree.mean():.1f} | {f('ree')} | {dr['dm']:+.1f} ({dr['p']:.2g}) |")
+            L.append(
+                f"| {h} | {d.rich.mean():.1f} | {d.core.mean():.1f} | {diff_ci(bs['core'])} | {dc['dm']:+.1f} ({dc['p']:.2g}) | "
+                f"{d.ree.mean():.1f} | {diff_ci(bs['ree'])} | {dr['dm']:+.1f} ({dr['p']:.2g}) |"
+            )
     # by year at h1
     loc = P0.index.tz_convert(TZ)
-    by = pd.DataFrame({"rich": nested[1], "core": AE0[1], "ree": REE[1]})[scored].groupby(loc[scored].year).mean().round(1)
+    by = (
+        pd.DataFrame({"rich": nested[1], "core": AE0[1], "ree": REE[1]})[scored]
+        .groupby(loc[scored].year)
+        .mean()
+        .round(1)
+    )
     L += ["", "h1 by year", "", by.to_string()]
     txt = "\n".join(L)
     print(txt)
     (OUT / "report.md").write_text(txt + "\n")
-    json.dump({str(h): list(map(lambda x: x if not isinstance(x, float) or np.isfinite(x) else "inf", k)) for h, k in fixed.items()},
-              open(OUT / "fixed_picks.json", "w"))
+    json.dump(
+        {
+            str(h): list(map(lambda x: x if not isinstance(x, float) or np.isfinite(x) else "inf", k))
+            for h, k in fixed.items()
+        },
+        open(OUT / "fixed_picks.json", "w"),
+    )
     print(f"total {time.time() - t0:.0f}s")
 
 

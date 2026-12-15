@@ -3,19 +3,18 @@
 `nested_blend` is gridfc.nested.nested_blend (same windows, same meta-selection, same cut-offs) reading the
 candidates' cached walk-forward forecasts, with two additions: optional per-group weights and in-memory
 candidates.  With the default arguments it reproduces data/nested/frame.parquet exactly (396.5 MW)."""
+
 from __future__ import annotations
 
 import glob
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from gridfc.nested import BURN_IN, DEFAULT_WINDOW, META_MONTHS, REFIT_LAG_DAYS, WINDOWS, greedy_weights
+
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-from gridfc.dataset import load_dataset  # noqa: E402
-from gridfc.nested import BURN_IN, DEFAULT_WINDOW, META_MONTHS, REFIT_LAG_DAYS, WINDOWS, greedy_weights  # noqa: E402
 
 TZ = "Europe/Madrid"
 POOL = ["adapt_v2", "day_mlp", "gbm_reg"]
@@ -28,7 +27,9 @@ def cached(name, months) -> pd.Series:
 
 
 def esios(ind) -> pd.Series:
-    s = pd.concat([pd.read_parquet(f).iloc[:, 0] for f in sorted(glob.glob(str(DATA / "esios" / str(ind) / "*.parquet")))])
+    s = pd.concat(
+        [pd.read_parquet(f).iloc[:, 0] for f in sorted(glob.glob(str(DATA / "esios" / str(ind) / "*.parquet")))]
+    )
     return s[~s.index.duplicated()].sort_index()
 
 
@@ -65,8 +66,11 @@ def nested_blend(pool, ds, start="2021-04", end="2026-11", groups=None, extra=No
             pm[L] = out
             blends[L][rows] = out
         meta = ok & (date >= first - pd.DateOffset(months=META_MONTHS)) & (date <= known)
-        usable = {L: np.nanmean(np.abs(blends[L].values[meta] - yv[meta])) for L in windows
-                  if np.isfinite(blends[L].values[meta]).sum() >= 24 * 60}
+        usable = {
+            L: np.nanmean(np.abs(blends[L].values[meta] - yv[meta]))
+            for L in windows
+            if np.isfinite(blends[L].values[meta]).sum() >= 24 * 60
+        }
         best = min(usable, key=usable.get) if len(usable) == len(windows) else DEFAULT_WINDOW
         if M in scored:
             final.append(pd.Series(pm[best], index=C.index[rows]))
@@ -77,9 +81,12 @@ def report(label, p, ref) -> str:
     """MAE on the protocol's common hours, on the hours since REE's change of definition, and the paired
     difference against the committed gridfc (weekly block bootstrap + Diebold-Mariano, as in RESULTS.md)."""
     from gridfc.stats import diebold_mariano, weekly_block_bootstrap
+
     d = pd.DataFrame({"gridfc": ref.gridfc, "new": p, "y": ref.y}).dropna()
     ae = d[["gridfc", "new"]].sub(d.y, axis=0).abs()
     b, dm = weekly_block_bootstrap(ae)["new"], diebold_mariano(ae.new, ae.gridfc)
     nr = ae[ae.index >= NEW_REGIME]
-    return (f"{label:44s} {ae.new.mean():6.1f} MW  (gridfc {ae.gridfc.mean():.1f}, {len(d)} h)  diff {-b['diff_vs_first']:+5.1f} "
-            f"[{-b['diff_hi']:+.1f}, {-b['diff_lo']:+.1f}] p={dm['p']:.2g}  | since 2025-12-11: {nr.new.mean():.1f} vs {nr.gridfc.mean():.1f}")
+    return (
+        f"{label:44s} {ae.new.mean():6.1f} MW  (gridfc {ae.gridfc.mean():.1f}, {len(d)} h)  diff {-b['diff_vs_first']:+5.1f} "
+        f"[{-b['diff_hi']:+.1f}, {-b['diff_lo']:+.1f}] p={dm['p']:.2g}  | since 2025-12-11: {nr.new.mean():.1f} vs {nr.gridfc.mean():.1f}"
+    )

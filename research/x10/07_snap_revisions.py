@@ -2,6 +2,7 @@
 the gridfc-esios-snap timer) and prints, per indicator and target day, how many values each snapshot held and how
 much they moved since the previous snapshot.
     uv run python research/x10/07_snap_revisions.py [snapshot dir]"""
+
 import glob
 import sys
 
@@ -21,8 +22,10 @@ for ind in (460, 1775, 1776):
     day = p.index.tz_convert(TZ).date
     moved = p.diff(axis=1).abs().groupby(day).mean().round(0)
     n = p.notna().groupby(day).sum()
-    print(f"\nindicator {ind}: values present per target day (first / last snapshot)\n{n.iloc[:, [0, -1]].to_string()}\n"
-          f"first snapshot holding any value: {({str(dd): row[row > 0].index[0] for dd, row in n.iterrows() if (row > 0).any()})}\n"
-          f"snapshots in which the values moved, with the mean absolute move in MW:")
+    print(
+        f"\nindicator {ind}: values present per target day (first / last snapshot)\n{n.iloc[:, [0, -1]].to_string()}\n"
+        f"first snapshot holding any value: { ({str(dd): row[row > 0].index[0] for dd, row in n.iterrows() if (row > 0).any()}) }\n"
+        f"snapshots in which the values moved, with the mean absolute move in MW:"
+    )
     for dd, row in moved.iterrows():
         print(f"  {dd}: " + (", ".join(f"{c} {v:.0f}" for c, v in row.items() if v > 0) or "never"))
