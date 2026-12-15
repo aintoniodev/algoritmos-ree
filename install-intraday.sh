@@ -1,53 +1,19 @@
 #!/usr/bin/env bash
 # Hourly intraday issue at HH:50 Europe/Madrid (PREREG-intraday.md).
-#   ./install-intraday.sh            create the live/intraday worktree if needed and install the systemd user timer
-#   ./install-intraday.sh --remove   uninstall the timer (the worktree and the branch stay)
+#   ./install-intraday.sh              create the live/intraday worktree if needed and install the systemd user timer
+#   ./install-intraday.sh --remove     uninstall the timer (the worktree and the branch stay)
+#   ./install-intraday.sh --render D   only write the units into directory D (no worktree, nothing installed)
+# GRIDFC_CHECKOUT=/path runs the job from that checkout; it reads the day-ahead forecasts from its live/, so it must
+# be the checkout install-cron.sh points at.  A failed run starts gridfc-alert@.service (see install-cron.sh).
 set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UV="$(command -v uv)"
+. "$(dirname "${BASH_SOURCE[0]}")/tools/ops/units.sh"
+gridfc_setup "$@"
 OUT="${GRIDFC_INTRADAY_OUT:-$HOME/.local/share/gridfc/intraday-live}"
-U="$HOME/.config/systemd/user"
-if [[ "${1:-}" == "--remove" ]]; then
-  systemctl --user disable --now gridfc-intraday.timer 2>/dev/null || true
-  rm -f "$U"/gridfc-intraday.{service,timer}; systemctl --user daemon-reload
-  echo "removed the gridfc-intraday timer"; exit 0
-fi
-if [[ ! -d "$OUT/.git" && ! -f "$OUT/.git" ]]; then
-  mkdir -p "$(dirname "$OUT")"
-  if git -C "$DIR" ls-remote --exit-code --heads origin live/intraday >/dev/null 2>&1; then
-    git -C "$DIR" fetch -q origin live/intraday
-    git -C "$DIR" worktree add -q "$OUT" -B live/intraday origin/live/intraday
-  else
-    git -C "$DIR" worktree add -q --orphan -b live/intraday "$OUT"
-    printf '# gridfc intradía: emisiones en vivo\n\nUna emisión por fichero, AAAA-MM-DD/HHMM.csv. Reglas en PREREG-intraday.md (rama main de algoritmos-ree).\n' > "$OUT/README.md"
-    git -C "$OUT" add README.md && git -C "$OUT" commit -q -m "intraday: start"
-    git -C "$OUT" push -q -u origin live/intraday
-  fi
-fi
-mkdir -p "$U"
-cat > "$U/gridfc-intraday.service" <<UNIT
-[Unit]
-Description=gridfc intraday issue (HH:50)
-[Service]
-Type=oneshot
-TimeoutStartSec=9min
-WorkingDirectory=$DIR
-Environment=PATH=$PATH
-Environment=GRIDFC_INTRADAY_OUT=$OUT
-ExecStart=/usr/bin/flock -n /tmp/gridfc-intraday.lock $UV run python -m gridfc_intraday.live
-StandardOutput=append:$DIR/live/intraday.log
-StandardError=append:$DIR/live/intraday.log
-UNIT
-cat > "$U/gridfc-intraday.timer" <<UNIT
-[Unit]
-Description=gridfc intraday issue every hour at HH:50 Europe/Madrid
-[Timer]
-OnCalendar=*-*-* *:50:00 Europe/Madrid
-AccuracySec=1s
-Persistent=false
-[Install]
-WantedBy=timers.target
-UNIT
-systemctl --user daemon-reload
-systemctl --user enable --now gridfc-intraday.timer
-systemctl --user list-timers 'gridfc-intraday*' --no-pager
+[[ $MODE == remove ]] && { gridfc_remove gridfc-intraday; exit 0; }
+[[ $MODE == render ]] || gridfc_worktree "$OUT" live/intraday $'# gridfc intradía: emisiones en vivo\n\nUna emisión por fichero, AAAA-MM-DD/HHMM.csv. Reglas en PREREG-intraday.md (rama main de algoritmos-ree).'
+gridfc_service gridfc-intraday "gridfc intraday issue (HH:50)" 9min "$DIR/live/intraday.log" \
+  "/usr/bin/flock -n /tmp/gridfc-intraday.lock $UV run python -m gridfc_intraday.live" \
+  "Environment=GRIDFC_INTRADAY_OUT=$OUT"
+gridfc_timer gridfc-intraday "gridfc intraday issue every hour at HH:50 Europe/Madrid" "*-*-* *:50:00 Europe/Madrid" \
+  AccuracySec=1s
+gridfc_finish gridfc-intraday.timer

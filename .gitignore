@@ -6,3 +6,4 @@ live/esios-snap.log
 live/dry-run/
 live/intraday.log
 live/intraday-rich.log
+live/alerts.log
