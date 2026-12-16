@@ -6,9 +6,13 @@
     uv run python -m gridfc.live --score      score every issued forecast against REE's measured demand
 
 The forecast of local day D is issued on D-1 before 10:00 Europe/Madrid.  It is produced by exactly the code of
-the nested backtest (gridfc.nested) on a dataset built from what is published at that moment: the candidates are
-fitted on dates <= first day of the month minus 2 days and the blend weights on earlier months.  The dataset is
-audited (gridfc.dataset.audit_asof) and the run aborts if anything stamped after the issue time is in it.
+the backtest (gridfc.stack: nested blend of gridfc.nested, then the posts of gridfc.posts) on a dataset built from
+what is published at that moment: the candidates are fitted on dates <= first day of the month minus 2 days, the
+blend weights on earlier months, and the posts on targets of days <= D-2.  The dataset is audited
+(gridfc.dataset.audit_asof) and the run aborts if anything stamped after the issue time is in it.
+
+Every run also stores, hour by hour for D, the extra series the intraday models read (live/series/D.csv, same
+commit, never rewritten): the PREREG-3 blend, the F1 blend and its three members, the blend before the posts and gridfc.stack.g4.
 
 Every run also stores the weather forecast it downloaded (live/weather/D.csv).  `--score` downloads the archived
 forecast for the same dates later and compares the two: if they differ, the backtest weather is not the weather
@@ -37,7 +41,7 @@ LIVE = ROOT / "live"
 BRANCH = "main"
 BASELINE = "openstef_xgboost_2016"
 MIN_DAYS = 30                 # PREREG.md: nothing is declared before 30 scored prospective days
-COUNT_FROM = "2026-12-16"     # PREREG-3.md: first target day issued with the merged code; earlier days apart
+COUNT_FROM = "2026-12-18"     # PREREG-4.md: first target day issued by the round-3 stack; earlier days apart
 TARGET_MAE = 240.0
 WX_TOL = 1e-6                 # live weather must equal the archive (same model run), up to float formatting
 WX_SETTLE_DAYS = 4            # compare a snapshot with the archive once the archive month is at least this old
@@ -52,27 +56,43 @@ def _git(*args, check=True) -> str:
 
 def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
     """Forecast of local day `target` from data published at `asof` (clipped to the nominal issue time).
-    Returns (hourly frame, weather snapshot, metadata)."""
+    Returns (hourly frame, weather snapshot, metadata).  The frame's gridfc_mw is the issued forecast (gridfc.stack:
+    nested blend of stack.POOL, anchor post, special posts); its other *_mw columns besides openstef_mw are the
+    series kept for the intraday models (see SERIES)."""
     from . import eval as ev
-    from .nested import _base_models, nested_blend
-    from .zoo import POOL
+    from . import stack
+    from .nested import base_tasks, nested_blend
+    from .zoo import POOL as OLD_POOL
     E = emission_time(target)
     cut = min(asof, E)
     ds = load_dataset(end=target, asof=cut)          # audited: raises LeakError on anything newer than `cut`
     M = pd.Period(target, "M")
     ev.LIVE_MONTH = M
     try:
-        ev.prefit_live(_base_models(POOL + ([BASELINE] if with_baseline else [])), M, ds)
-        p, W, L = nested_blend(POOL, str(M), str(M), ds, verbose=False)
-        rows = (ds.date == target).values
-        out = pd.DataFrame({"gridfc_mw": p.reindex(ds.index[rows])})
+        fitted = [n for n, _ in base_tasks(stack.POOL + stack.F1_POOL + OLD_POOL, [M]) if n not in stack.INPROCESS]
+        ev.prefit_live(fitted + ([BASELINE] if with_baseline else []), M, ds)
+        rows = ds.index[(ds.date == target).values]
+        p, W, L = stack.history_blend(stack.POOL, str(M), ds)
+        C = stack.members_frame(stack.POOL, str(M), ds)
+        out = pd.DataFrame({"gridfc_mw": stack.issued(p, C, ds).reindex(rows)})
         if with_baseline:
             out["openstef_mw"] = ev.month_preds(BASELINE, M, ds, allow_test=True, days=[target]).reindex(out.index)
+        old, _, _ = nested_blend(OLD_POOL, str(M), str(M), ds, verbose=False)
+        f1, _, _ = stack.history_blend(stack.F1_POOL, str(M), ds)
+        F1 = stack.members_frame(stack.F1_POOL, str(M), ds)
+        out["r3_blend_mw"] = p.reindex(rows)
+        out["old_blend_mw"] = old.reindex(rows)
+        out["f1_blend_mw"] = f1.reindex(rows)
+        for k in stack.F1_POOL:
+            out[f"f1_{k.removeprefix('f1_')}_mw"] = F1[k].reindex(rows)
+        rv = pd.concat([ev.month_preds("ridge_v2", m, ds, allow_test=True) for m in pd.period_range(M - 3, M, freq="M")])
+        out["g4_mw"] = stack.g4(rv, ds, str(target)).reindex(rows)
     finally:
         ev.LIVE_MONTH = None
         ev._PREFIT.clear()
-    if out["gridfc_mw"].isna().any():
-        raise RuntimeError(f"forecast for {target} has missing hours")
+        ev._LIVE_PREDS.clear()
+    if out.isna().any().any():
+        raise RuntimeError(f"forecast for {target} has missing hours: {out.columns[out.isna().any()].tolist()}")
     wx = weather_snapshot(ds, target)
     meta = dict(target_day=str(target), nominal_issue=E.tz_convert(TZ).isoformat(), data_asof=cut.tz_convert(TZ).isoformat(),
                 late=bool(asof > E), window_months=int(L.iloc[-1]),
@@ -92,25 +112,45 @@ def weather_snapshot(ds, target) -> pd.DataFrame:
     return pd.concat([a, b], axis=1).sort_index()
 
 
+# Series of every issue kept for the intraday models, in live/series/D.csv (not part of the forecast file):
+SERIES = {"r3_blend_mw": "nested blend of gridfc.stack.POOL before the posts",
+          "old_blend_mw": "nested blend of gridfc.zoo.POOL (the PREREG-3 forecast), as issued until PREREG-4",
+          "f1_blend_mw": "nested blend of gridfc.stack.F1_POOL (F1 ridge, F1 MLP, gbm_reg), no posts",
+          "f1_ridge_mw": "F1 ridge member after a2post", "f1_mlp_mw": "F1 MLP member after a2post",
+          "f1_gbm_reg_mw": "gbm_reg member (raw)",
+          "g4_mw": "gridfc.stack.g4: regression adapter (radiation, HDD, CDD) on ridge_v2"}
+
+
 def write_forecast(out: pd.DataFrame, wx: pd.DataFrame, meta: dict, issued_at: pd.Timestamp, dry=False) -> list:
-    """Dry runs go to live/dry-run/, which is never scored."""
+    """Dry runs go to live/dry-run/, which is never scored.  The forecast file holds gridfc_mw (and openstef_mw);
+    the columns named in SERIES go to live/series/D.csv, written once like the forecast."""
     base = LIVE / "dry-run" if dry else LIVE
     (base / "weather").mkdir(parents=True, exist_ok=True)
     f, g = base / f"{meta['target_day']}.csv", base / "weather" / f"{meta['target_day']}.csv"
-    if f.exists() and not dry:
-        raise FileExistsError(f"{f} already exists: an issued forecast is never overwritten")
+    h = base / "series" / f"{meta['target_day']}.csv"
+    extra = [c for c in out.columns if c in SERIES]
+    if not dry and (f.exists() or (extra and h.exists())):
+        raise FileExistsError(f"{f if f.exists() else h} already exists: an issued forecast is never overwritten")
     head = [f"# gridfc day-ahead forecast of Spanish peninsular demand (MW, hourly means)",
             f"# issued_at: {issued_at.tz_convert(TZ).isoformat()}",
             f"# code: {_git('rev-parse', 'HEAD', check=False)}"] + [f"# {k}: {v}" for k, v in meta.items()]
-    df = out.round(1)
-    df.insert(0, "time_local", df.index.tz_convert(TZ).strftime("%Y-%m-%d %H:%M%z"))
-    df.index = df.index.strftime("%Y-%m-%dT%H:%MZ")
-    df.index.name = "time_utc"
-    f.write_text("\n".join(head) + "\n" + df.to_csv())
+    files = []
+    for path, cols, title in ((f, [c for c in out.columns if c not in SERIES], None),
+                              (h, extra, "# gridfc day-ahead: extra series of this issue for the intraday models (MW)")):
+        if not cols:
+            continue
+        df = out[cols].round(1)
+        df.insert(0, "time_local", df.index.tz_convert(TZ).strftime("%Y-%m-%d %H:%M%z"))
+        df.index = df.index.strftime("%Y-%m-%dT%H:%MZ")
+        df.index.name = "time_utc"
+        lines = head if title is None else [title, *head[1:], *(f"# {k}: {v}" for k, v in SERIES.items() if k in cols)]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n" + df.to_csv())
+        files.append(path)
     wx.index = wx.index.strftime("%Y-%m-%dT%H:%MZ")
     wx.index.name = "time_utc"
     g.write_text(wx.to_csv(float_format="%.6g"))
-    return [f, g]
+    return [files[0], g, *files[1:]]
 
 
 def esios_snapshot(target: dt.date, dry=False) -> Path | None:

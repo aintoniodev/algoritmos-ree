@@ -15,7 +15,7 @@ import pytest
 from tools.ops import live_run
 
 REPO = Path(__file__).resolve().parent.parent
-INSTALLERS = ("install-cron.sh", "install-intraday.sh", "install-intraday-rich.sh")
+INSTALLERS = ("install-cron.sh", "install-intraday.sh", "install-intraday-rich.sh", "install-intraday-r3.sh")
 SYSTEM_DIRS = {"/usr/local/bin", "/usr/bin", "/bin"}
 EXPECTED = {
     "gridfc-live.service",
@@ -28,6 +28,10 @@ EXPECTED = {
     "gridfc-intraday.timer",
     "gridfc-intraday-rich.service",
     "gridfc-intraday-rich.timer",
+    "gridfc-intraday-r3.service",
+    "gridfc-intraday-r3.timer",
+    "gridfc-intraday-r3-prepare.service",
+    "gridfc-intraday-r3-prepare.timer",
     "gridfc-alert@.service",
     "gridfc-live.crontab",
 }
@@ -44,7 +48,7 @@ def _fakebin(tmp: Path) -> Path:
 
 
 def _render(tmp: Path, checkout: Path | None = None) -> tuple[Path, Path, Path]:
-    """Render all three installers into tmp/units with a polluted PATH and a temporary HOME (kept if it exists)."""
+    """Render every installer into tmp/units with a polluted PATH and a temporary HOME (kept if it exists)."""
     home, out, bogus = tmp / "home", tmp / "units", tmp / "rm-guard" / "0123abcd"
     home.mkdir(exist_ok=True)
     bogus.mkdir(parents=True)
@@ -136,6 +140,18 @@ def test_render_targets_a_dedicated_checkout(tmp_path: Path) -> None:
     for svc in out.glob("*.service"):
         assert _keys(svc)["WorkingDirectory"] == [str(checkout)], svc.name
     assert _keys(out / "gridfc-intraday.service")["StandardOutput"] == [f"append:{checkout}/live/intraday.log"]
+
+
+def test_retired_core_installer_refuses_to_install(tmp_path: Path) -> None:
+    """PREREG-4 retired the core intraday model: installing its timer is refused before anything is written."""
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {"HOME": str(home), "PATH": f"{_fakebin(tmp_path)}:/usr/bin:/bin", "USER": "nobody"}
+    r = subprocess.run(
+        ["bash", str(REPO / "install-intraday.sh")], env=env, capture_output=True, text=True, check=False
+    )
+    assert r.returncode == 1 and "retired" in r.stderr
+    assert not list(home.rglob("*.service")) and not list(home.rglob("*.timer")) and not (home / ".local").exists()
 
 
 @pytest.mark.skipif(shutil.which("systemd-analyze") is None, reason="systemd-analyze is not installed")

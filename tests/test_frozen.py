@@ -23,6 +23,8 @@ INTRADAY_LIVE_PY = (
     'RICH_START = pd.Timestamp("2026-12-22 00:00", tz=TZ)  # first issue\n'
     "                                                     # whose lags are live\n"
 )
+R3_START = 'R3_START = pd.Timestamp("2027-01-11 00:00", tz=TZ)  # PREREG-4\n'
+
 TREE = {
     "PREREG.md": "# prereg 1\n",
     "PREREG-2.md": "# prereg 2\n",
@@ -40,6 +42,7 @@ TREE = {
     "gridfc_intraday/core.py": "HORIZONS = range(1, 7)\n",
     "gridfc_intraday/rich.py": "ALPHA = 10\n",
     "gridfc_intraday/live.py": INTRADAY_LIVE_PY,
+    "gridfc_intraday/live_r3.py": 'R3_BRANCH = "live/intraday-r3"\n',
     "README.txt": "not frozen\n",
 }
 
@@ -119,12 +122,14 @@ def test_deleted_frozen_file_fails(tree: Path) -> None:
 
 def test_report_names_the_prereg_and_the_constant_to_bump(tree: Path) -> None:
     flip_byte(tree, "intraday_coef.json")
+    flip_byte(tree, "intraday_rich.json")
     flip_byte(tree, "PREREG-2.md")
     text = frozen.report(frozen.verify(tree))
     assert "frozen by PREREG-intraday.md (intraday-core)" in text
     assert "gridfc_intraday.backtest" in text
     assert any("PREREG-2.md" in line and "a preregistration: never edited" in line for line in text.splitlines())
-    assert "set START in gridfc_intraday/live.py" in text and "RICH_START" not in text
+    assert "set RICH_START in gridfc_intraday/live.py" in text
+    assert "START in gridfc_intraday/live.py, " not in text and "set START" not in text  # core is retired: no count
     assert "update --prereg PREREG-<N>.md" in text
 
 
@@ -204,7 +209,7 @@ def test_dependency_lock_restarts_every_count(tree: Path) -> None:
     edit(tree, "gridfc/live.py", "2026-12-16", "2027-01-10")
     with pytest.raises(frozen.Refusal) as e:
         frozen.update(tree, new_prereg(tree), now=NOW)
-    assert "set RICH_START in" in str(e.value) and "set START in" in str(e.value)
+    assert "set RICH_START in" in str(e.value) and "intraday-core" not in str(e.value)  # core is retired
 
 
 def test_rich_model_change_restarts_only_rich(tree: Path) -> None:
@@ -217,11 +222,47 @@ def test_rich_model_change_restarts_only_rich(tree: Path) -> None:
     assert frozen.verify(tree) == []
 
 
-def test_other_intraday_code_restarts_core_and_rich(tree: Path) -> None:
+def test_other_intraday_code_restarts_rich_but_not_the_retired_core(tree: Path) -> None:
     flip_byte(tree, "gridfc_intraday/core.py")
-    edit(tree, "gridfc_intraday/live.py", "2026-12-22 00:00", "2027-01-05 00:00")
-    with pytest.raises(frozen.Refusal, match="intraday-core changed"):
+    with pytest.raises(frozen.Refusal, match="intraday-rich changed"):
         frozen.update(tree, new_prereg(tree), now=NOW)
+    edit(tree, "gridfc_intraday/live.py", "2026-12-22 00:00", "2027-01-05 00:00")
+    frozen.update(tree, "PREREG-4.md", now=NOW)
+    lock = frozen.load_lock(tree)
+    assert lock.experiments[frozen.CORE] == {"prereg": "PREREG-intraday.md", "start": "2026-12-15 00:00"}
+    assert frozen.verify(tree) == []
+
+
+def _add_r3(tree: Path) -> None:
+    (tree / "gridfc_intraday" / "r3.py").write_text("SHRINK = 0.5\n")
+    f = tree / "gridfc_intraday" / "live_r3.py"
+    f.write_text("import pandas as pd\nTZ = 'Europe/Madrid'\n" + f.read_text() + R3_START)
+
+
+def test_a_new_experiment_fails_verify_until_a_new_prereg_locks_it(tree: Path) -> None:
+    _add_r3(tree)
+    assert ("constant", "gridfc_intraday/live_r3.py") in findings(tree)
+    assert ("added", "gridfc_intraday/r3.py") in findings(tree)
+    with pytest.raises(frozen.Refusal, match="already past"):
+        frozen.update(tree, new_prereg(tree), now=datetime(2027, 1, 11, 0, 0))
+    frozen.update(tree, "PREREG-4.md", now=NOW)
+    lock = frozen.load_lock(tree)
+    assert lock.experiments[frozen.R3] == {"prereg": "PREREG-4.md", "start": "2027-01-11 00:00"}
+    assert lock.experiments[frozen.RICH]["prereg"] == "PREREG-intraday-rich.md"
+    assert frozen.verify(tree) == []
+
+
+def test_r3_code_change_restarts_only_r3(tree: Path) -> None:
+    _add_r3(tree)
+    frozen.update(tree, new_prereg(tree), now=NOW)
+    flip_byte(tree, "gridfc_intraday/r3.py")
+    with pytest.raises(frozen.Refusal, match="set R3_START in gridfc_intraday/live_r3.py later than 2027-01-11"):
+        frozen.update(tree, new_prereg(tree, "PREREG-5.md"), now=NOW)
+    edit(tree, "gridfc_intraday/live_r3.py", "2027-01-11 00:00", "2027-02-01 00:00")
+    frozen.update(tree, "PREREG-5.md", now=NOW)
+    lock = frozen.load_lock(tree)
+    assert lock.experiments[frozen.R3]["prereg"] == "PREREG-5.md"
+    assert lock.experiments[frozen.RICH]["prereg"] == "PREREG-intraday-rich.md"
 
 
 def test_update_refuses_a_second_unlocked_prereg(tree: Path) -> None:
@@ -258,7 +299,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "live/dry-run").mkdir()
     (tmp_path / "live/dry-run/2026-12-13.csv").write_text("dry\n")
     for rel, text in TREE.items():
-        if rel.endswith("live.py"):
+        if rel.endswith(("live.py", "live_r3.py")):
             (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / rel).write_text(text)
     git(tmp_path, "add", "-A")
@@ -306,7 +347,7 @@ def test_append_only_working_tree_changes_fail(repo: Path) -> None:
 
 
 def test_branch_found_locally(repo: Path) -> None:
-    for name in ("live/intraday", "live/intraday-rich"):
+    for name in ("live/intraday", "live/intraday-rich", "live/intraday-r3"):
         git(repo, "branch", name)
     assert frozen.branches(repo).status == "ok"
 
@@ -314,6 +355,7 @@ def test_branch_found_locally(repo: Path) -> None:
 def test_branch_missing_fails_when_remote_refs_exist(repo: Path) -> None:
     git(repo, "update-ref", "refs/remotes/origin/live/intraday", "HEAD")
     git(repo, "update-ref", "refs/remotes/origin/live/intraday-rich", "HEAD")
+    git(repo, "update-ref", "refs/remotes/origin/live/intraday-r3", "HEAD")
     edit(repo, "gridfc/live.py", '"main"', '"feat/grid-forecast"')
     res = frozen.branches(repo)
     assert res.status == "fail" and any("feat/grid-forecast" in line for line in res.lines)

@@ -123,3 +123,5 @@ register("day_mlp", lambda: DayModel(R1, alpha=1.0))                            
 
 # Candidates of the nested protocol (gridfc.nested): the weights of every month are fitted on earlier months only.
 POOL = ["adapt_v2", "day_mlp", "gbm_reg"]
+
+from . import stack  # noqa: E402,F401  (registers the PREREG-4 stack: regime ridges, F1 MLP, a2post members)
