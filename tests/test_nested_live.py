@@ -225,9 +225,21 @@ def test_live_run_later_than_issue_time_still_cuts_data_at_issue_time(offline, c
 @pytest.mark.data
 def test_live_matches_the_backtest_forecast_of_the_same_day(offline, ds, clean_issue):
     """Replaying a backtest day through gridfc.live gives the backtest forecast (same code, same data age)."""
+    from gridfc import stack
+
     out = clean_issue[0]
     p, _, _ = nested.nested_blend(POOL, "2026-11", "2026-11", ds, verbose=False)
-    assert np.allclose(out["gridfc_mw"].values, p.reindex(out.index).values, rtol=0, atol=1e-3)
+    assert np.allclose(out["old_blend_mw"].values, p.reindex(out.index).values, rtol=0, atol=1e-3)
+    h, _, _ = stack.history_blend(stack.POOL, "2026-11", ds)
+    final = stack.issued(h, stack.members_frame(stack.POOL, "2026-11", ds), ds)
+    # the stack refits its members on the cut dataset: float noise of ~0.02 MW, not a different forecast
+    assert np.allclose(out["r3_blend_mw"].values, h.reindex(out.index).values, rtol=0, atol=0.05)
+    assert np.allclose(out["gridfc_mw"].values, final.reindex(out.index).values, rtol=0, atol=0.05)
+    rv = pd.concat(
+        [ev.month_preds("ridge_v2", m, ds, allow_test=True) for m in pd.period_range("2026-07", "2026-11", freq="M")]
+    )
+    g4 = stack.g4(rv, ds, "2026-09-01")  # the long history run of the intraday backtest (gridfc_intraday.r3_run)
+    assert np.allclose(out["g4_mw"].values, g4.reindex(out.index).values, rtol=0, atol=1e-3)
 
 
 def test_issued_forecast_is_never_overwritten(tmp_path, monkeypatch):

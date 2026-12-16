@@ -46,27 +46,32 @@ class Experiment:
     issue_offset: timedelta  # first counted issue time = start + issue_offset (local time)
 
 
-DAY_AHEAD, CORE, RICH = "day-ahead", "intraday-core", "intraday-rich"
+DAY_AHEAD, CORE, RICH, R3 = "day-ahead", "intraday-core", "intraday-rich", "intraday-r3"
 EXPERIMENTS: tuple[Experiment, ...] = (
     # COUNT_FROM is a target day; its forecast is issued the day before at 09:50 (PREREG.md).
     Experiment(DAY_AHEAD, "gridfc/live.py", "COUNT_FROM", timedelta(hours=-14, minutes=-10)),
     Experiment(CORE, "gridfc_intraday/live.py", "START", timedelta(0)),
     Experiment(RICH, "gridfc_intraday/live.py", "RICH_START", timedelta(0)),
+    Experiment(R3, "gridfc_intraday/live_r3.py", "R3_START", timedelta(0)),
 )
 BRANCH_CONSTANTS: tuple[tuple[str, str], ...] = (
     ("gridfc/live.py", "BRANCH"),
     ("gridfc_intraday/live.py", "BRANCH"),
     ("gridfc_intraday/live.py", "RICH_BRANCH"),
+    ("gridfc_intraday/live_r3.py", "R3_BRANCH"),
 )
 # Which preregistration authorizes the state at HEAD b962439, used only by `init`.
 BOOTSTRAP = {DAY_AHEAD: "PREREG-3.md", CORE: "PREREG-intraday.md", RICH: "PREREG-intraday-rich.md"}
+# Experiments that no longer issue (PREREG-4 retired the core intraday model): a change to their files does not
+# restart their count, there is none left to keep; their lock entry and count-start constant stay as they are.
+RETIRED = frozenset({CORE})
 REWRITTEN_BY = {
     "esios_scale.csv": "uv run python -m gridfc.esios backtest",
     "intraday_coef.json": "uv run python -m gridfc_intraday.backtest",
     "intraday_rich.json": "research/intraday_rich_exp.py",
     "uv.lock": "uv lock / uv add / uv sync --upgrade",
 }
-ISSUED = re.compile(r"^live/(?:weather/|esios/)?\d{4}-\d{2}-\d{2}\.csv$")
+ISSUED = re.compile(r"^live/(?:weather/|esios/|series/)?\d{4}-\d{2}-\d{2}\.csv$")
 
 
 class Refusal(Exception):
@@ -99,15 +104,19 @@ def experiments_of(path: str) -> frozenset[str]:
     if is_prereg(path):
         return frozenset()
     if path == "uv.lock":
-        return frozenset({DAY_AHEAD, CORE, RICH})
+        return frozenset({DAY_AHEAD, CORE, RICH, R3})
     if path.startswith("gridfc/") or path == "esios_scale.csv":
         return frozenset({DAY_AHEAD})
     if path == "intraday_coef.json":
         return frozenset({CORE})
-    if path in ("gridfc_intraday/rich.py", "intraday_rich.json"):
+    if path == "intraday_rich.json":
         return frozenset({RICH})
+    if path == "gridfc_intraday/rich.py":
+        return frozenset({RICH, R3})  # r3 builds on the rich features
+    if path.startswith("gridfc_intraday/r3") or path == "gridfc_intraday/live_r3.py":
+        return frozenset({R3})
     if path.startswith("gridfc_intraday/"):
-        return frozenset({CORE, RICH})  # live.py runs both models and rich.py imports core.py
+        return frozenset({CORE, RICH, R3})  # live.py runs core and rich (live_r3.py imports it), all import core.py
     raise ValueError(f"{path} is not a frozen path")
 
 
@@ -199,7 +208,8 @@ def load_lock(root: Path) -> Lock:
         lock = Lock(files=dict(j["files"]), masked=dict(j["masked"]), experiments=dict(j["experiments"]))
     except (ValueError, KeyError, TypeError) as e:
         raise Refusal(f"{LOCK} is malformed ({e}). Restore it: git checkout -- {LOCK}") from e
-    if j.get("version") != LOCK_VERSION or set(lock.experiments) != {e.name for e in EXPERIMENTS}:
+    names = {e.name for e in EXPERIMENTS}
+    if j.get("version") != LOCK_VERSION or not set(BOOTSTRAP) <= set(lock.experiments) <= names:
         raise Refusal(f"{LOCK} has an unexpected version or experiment list. Restore it: git checkout -- {LOCK}")
     return lock
 
@@ -223,6 +233,8 @@ def init(root: Path) -> str:
         raise Refusal(f"{LOCK} is committed in HEAD; restore it with `git checkout -- {LOCK}` instead of init")
     experiments = {}
     for e in EXPERIMENTS:
+        if e.name not in BOOTSTRAP:  # added after the bootstrap: enters the lock through `update`
+            continue
         prereg, start = BOOTSTRAP[e.name], read_constant(root, e.file, e.constant)
         if not (root / prereg).is_file() or start is None:
             raise Refusal(f"cannot bootstrap {e.name}: {prereg} or {e.file}:{e.constant} is missing")
@@ -263,24 +275,29 @@ def update(root: Path, prereg: str, now: datetime | None = None) -> str:
 
     changed = [f for f in changed_paths(lock, current) if not is_prereg(f)]
     values = {e.name: read_constant(root, e.file, e.constant) for e in EXPERIMENTS}
+    locked = {k: v["start"] for k, v in lock.experiments.items()}
     affected: dict[str, list[str]] = {}
+    for e in new_experiments(lock, values):  # in the code, not in the lock yet: enters it with this preregistration
+        affected[e.name] = [f"new experiment, {e.constant} in {e.file}"]
     for f in changed:
         if f in lock.masked and masked_sha256(root, f) == lock.masked[f]:
-            exps = {e.name for e in EXPERIMENTS if e.file == f and values[e.name] != lock.experiments[e.name]["start"]}
+            exps = {
+                e.name for e in EXPERIMENTS if e.file == f and e.name in locked and values[e.name] != locked[e.name]
+            }
         else:
-            exps = set(experiments_of(f))
-        for x in exps:
+            exps = set(experiments_of(f)) & (set(locked) | set(affected))
+        for x in exps - RETIRED:
             affected.setdefault(x, []).append(f)
 
     problems = []
     for e in EXPERIMENTS:
         if e.name not in affected:
             continue
-        old, new = lock.experiments[e.name]["start"], values[e.name]
+        old, new = locked.get(e.name), values[e.name]
         why = f"{e.name} changed ({', '.join(affected[e.name])})"
         if new is None:
             problems.append(f"{why}, but {e.constant} cannot be read from {e.file}")
-        elif start_time(new) <= start_time(old):
+        elif old is not None and start_time(new) <= start_time(old):
             problems.append(
                 f"{why}, so its count restarts: set {e.constant} in {e.file} later than {old} (it is {new})"
             )
@@ -295,11 +312,17 @@ def update(root: Path, prereg: str, now: datetime | None = None) -> str:
     experiments = {
         e.name: {"prereg": name, "start": str(values[e.name])} if e.name in affected else lock.experiments[e.name]
         for e in EXPERIMENTS
+        if e.name in affected or e.name in lock.experiments
     }
     (root / LOCK).write_text(render_lock(root, experiments))
     if not affected:
         return f"locked {name}; it authorizes no change to frozen files"
     return f"locked {name} for " + ", ".join(f"{x} from {values[x]}" for x in affected)
+
+
+def new_experiments(lock: Lock, values: dict[str, str | None]) -> list[Experiment]:
+    """Experiments whose count-start constant exists in the code but that the lock does not know yet."""
+    return [e for e in EXPERIMENTS if e.name not in lock.experiments and values[e.name] is not None]
 
 
 # ------------------------------------------------------------------ verify
@@ -316,7 +339,13 @@ def verify(root: Path) -> list[Finding]:
         kind = "added" if f not in lock.files else "removed" if f not in current else "changed"
         out.append(Finding(kind, f, frozen_by(f, lock)))
     for e in EXPERIMENTS:
-        locked, value = lock.experiments[e.name], read_constant(root, e.file, e.constant)
+        value = read_constant(root, e.file, e.constant)
+        if e.name not in lock.experiments:
+            if value is not None:
+                detail = f"{e.constant} = {value!r} starts a new experiment ({e.name}) the lock does not know yet"
+                out.append(Finding("constant", e.file, detail))
+            continue
+        locked = lock.experiments[e.name]
         if value != locked["start"]:
             detail = f"{e.constant} is {value!r}, the lock says {locked['start']!r} ({locked['prereg']})"
             out.append(Finding("constant", e.file, detail))
@@ -328,7 +357,12 @@ def frozen_by(path: str, lock: Lock) -> str:
         if path in lock.files:
             return "a preregistration: never edited or deleted"
         return "a new preregistration, not in the lock yet"
-    by = "; ".join(f"{lock.experiments[x]['prereg']} ({x})" for x in sorted(experiments_of(path)))
+    by = "; ".join(
+        f"{lock.experiments[x]['prereg']} ({x})"
+        if x in lock.experiments
+        else f"the new experiment {x} (not locked yet)"
+        for x in sorted(experiments_of(path))
+    )
     hint = f"; rewritten by `{REWRITTEN_BY[path]}`" if path in REWRITTEN_BY else ""
     return f"frozen by {by}{hint}"
 
@@ -354,7 +388,7 @@ def report(findings: list[Finding]) -> str:
     if new:
         lines.append("  rm " + " ".join(map(shlex.quote, new)))
     if exps or new_prereg:
-        consts = [e for e in EXPERIMENTS if e.name in exps]
+        consts = [e for e in EXPERIMENTS if e.name in exps and e.name not in RETIRED]
         bump = ", ".join(f"{e.constant} in {e.file}" for e in consts) or "the count-start constant"
         lines.append("Or, to start a new experiment on purpose (its day count restarts):")
         lines.append("  1. write a NEW PREREG-<N>.md saying what changes and why; never edit an existing PREREG file")

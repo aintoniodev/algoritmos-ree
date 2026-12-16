@@ -62,6 +62,26 @@ def _base_models(names) -> list:
     return out
 
 
+def base_tasks(names, months) -> list:
+    """(fitted model, month) pairs behind the forecasts of `names` for `months`, in name order within a month.
+    A combiner names its inputs by `members` (or `base`), or month by month by `base_for(month)`."""
+    from .models import REGISTRY
+    out, seen = [], set()
+
+    def walk(n, m):
+        mdl = REGISTRY[n]()
+        if hasattr(mdl, "predict_month"):
+            for k in (mdl.base_for(m) if hasattr(mdl, "base_for") else getattr(mdl, "members", None) or [mdl.base]):
+                walk(k, m)
+        elif (n, str(m)) not in seen:
+            seen.add((n, str(m)))
+            out.append((n, m))
+    for m in months:
+        for n in names:
+            walk(n, m)
+    return out
+
+
 def ensure_preds(names, months, workers=4, verbose=True, also=()):
     """Compute the missing (candidate, month) forecast files, base models in parallel processes.  `also`: more
     (names, months) groups computed in the same pool.  One task per candidate-month, latest months first (they
@@ -70,8 +90,7 @@ def ensure_preds(names, months, workers=4, verbose=True, also=()):
     from .eval import PRED
     tasks = []
     for ns, ms in [(names, months), *also]:
-        for n in _base_models(ns):
-            tasks += [(n, str(m)) for m in ms if not (PRED / n / f"{m}.parquet").exists() and (n, str(m)) not in tasks]
+        tasks += [(n, str(m)) for n, m in base_tasks(ns, ms) if not (PRED / n / f"{m}.parquet").exists() and (n, str(m)) not in tasks]
     if not tasks:
         return
     tasks.sort(key=lambda t: t[1], reverse=True)
@@ -112,6 +131,19 @@ def nested_blend(pool, start, end, ds, windows=WINDOWS, workers=4, verbose=True)
     C = candidate_frame(pool, months, ds)
     y = ds.y_raw.where(ds.valid).reindex(C.index)
     date = pd.to_datetime(ds.date.reindex(C.index).values)
+    return blend_frame(C, y, date, start, end, windows)
+
+
+def blend_frame(C: pd.DataFrame, y: pd.Series, date, start, end, windows=WINDOWS):
+    """The nested weighting of `nested_blend` on a frame of candidate forecasts C (hourly, one column per
+    candidate), measured demand y (NaN where not measured) and local date per row.  Rows outside the burn-in and
+    scored months are ignored."""
+    scored = pd.period_range(start, end, freq="M")
+    months = pd.period_range(scored[0] - BURN_IN, scored[-1], freq="M")
+    date = pd.to_datetime(np.asarray(date))
+    keep = np.asarray((date >= months[0].start_time) & (date <= months[-1].end_time.normalize()))
+    C, y, date = C[keep], y[keep], date[keep]
+    pool = list(C.columns)
     ok = (y.notna() & C.notna().all(axis=1)).values
     Pv, yv = C.values, np.nan_to_num(y.values)      # yv is only read through `ok` (measured hours)
     blends = {L: pd.Series(np.nan, index=C.index) for L in windows}   # walk-forward blend of every window length

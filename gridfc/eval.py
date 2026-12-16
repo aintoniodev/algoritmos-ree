@@ -44,6 +44,9 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
     f = PRED / name / f"{month}.parquet"
     if use_cache and f.exists():
         return pd.read_parquet(f)["p"]
+    key = (name, str(month), id(ds), None if days is None else tuple(days))
+    if live and model is None and key in _LIVE_PREDS and _LIVE_PREDS[key][0]() is ds:
+        return _LIVE_PREDS[key][1]
     mdl = model or REGISTRY[name]()
     if hasattr(mdl, "predict_month"):          # combiners built on other models' cached forecasts
         p = mdl.predict_month(ds, month, allow_test)
@@ -55,7 +58,15 @@ def month_preds(name: str, month: pd.Period, ds, allow_test=False, use_cache=Tru
     if not live:
         f.parent.mkdir(parents=True, exist_ok=True)
         p.to_frame().to_parquet(f)
+    elif model is None:            # several blends read the running month: computed once per live dataset
+        import weakref
+        for k in [k for k, v in _LIVE_PREDS.items() if v[0]() is None or k[2] != id(ds)]:
+            del _LIVE_PREDS[k]
+        _LIVE_PREDS[key] = (weakref.ref(ds), p)
     return p
+
+
+_LIVE_PREDS: dict = {}  # (name, month, id(dataset), days) -> (weakref to the dataset, forecast) of the running month
 
 
 def _fit(name, month, mdl, ds, train_end, reuse):
