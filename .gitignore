@@ -7,3 +7,6 @@ live/dry-run/
 live/intraday.log
 live/intraday-rich.log
 live/alerts.log
+live/omie/cron.log
+live/omie/cron.lock
+live/omie/cron.lock.d/

@@ -213,3 +213,13 @@ def test_combination_uses_only_earlier_issues_and_keeps_our_weekly_mean():
     corrupt[last["time"].to_numpy()] = 1e6
     res2 = combo.combo_frame(base, corrupt)
     assert np.array_equal(res2[res2["origin"] == res2["origin"].max()]["yhat"].to_numpy(), last["yhat"].to_numpy())
+
+
+def test_refresh_prices_for_score_with_no_issues(tmp_path, monkeypatch):
+    idx = pd.date_range("2026-12-01", periods=48, freq="h", tz="UTC")
+    pd.DataFrame({"price": np.arange(48.0)}, index=idx).to_parquet(tmp_path / "prices.parquet")
+    monkeypatch.setattr(live, "DATA", tmp_path)
+    monkeypatch.setattr(od, "fetch_omie_day", lambda day: (None, None))
+    s, missing = live._refresh_prices_for_score(tmp_path / "live", now=pd.Timestamp("2026-12-03 14:00", tz=live.TZ))
+    assert len(s) == 48
+    assert missing == []
