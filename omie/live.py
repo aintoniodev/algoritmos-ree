@@ -1406,7 +1406,7 @@ def _refresh_prices_for_score(live_dir: Path, now=None) -> tuple[pd.Series, list
         s.index = s.index.tz_convert("UTC")
     s = s.sort_index().rename("price")
     counts = _local_day_counts(s)
-    last_day = max(counts.index)
+    last_day = pd.Timestamp(max(counts.index)).date()
     origin_dates = []
     if live_dir.exists():
         for p in sorted(live_dir.glob("*.csv")):
@@ -1419,7 +1419,7 @@ def _refresh_prices_for_score(live_dir: Path, now=None) -> tuple[pd.Series, list
     target = min(pd.Timestamp(needed).date(), today)
     missing = []
     if target > last_day:
-        for d in pd.date_range(last_day + pd.Timedelta(days=1), target, freq="D"):
+        for d in pd.date_range(pd.Timestamp(last_day) + pd.Timedelta(days=1), target, freq="D"):
             day = d.date()
             try:
                 part, _ = od.fetch_omie_day(day)

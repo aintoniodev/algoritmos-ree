@@ -1,11 +1,12 @@
 #!/bin/sh
 # Install (or remove with --remove) the OMIE live issue and score jobs in the user's crontab.
-# Written only; not executed by the implementation.  Uses CRON_TZ=Europe/Madrid:
+# Uses CRON_TZ=Europe/Madrid (the Mac's own zone; macOS cron ignores CRON_TZ):
 #   Sunday 09:00  --prepare (warms input caches)
 #   Sunday 09:30  issue --push (before the 12:00 auction)
 #   Saturday 14:00 score --push (after the week's last price day is known)
 # Each job takes a lock (flock when available, mkdir lock otherwise on macOS) and appends to
-# live/omie/cron.log.
+# live/omie/cron.log.  Pushes use the gh token of OMIE_GH_USER, by default the owner of the
+# origin remote, so the active gh account does not matter; no token is stored in the crontab.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -35,6 +36,12 @@ if [ "${1:-}" = "--run" ]; then
             exit 0
         fi
         trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT INT TERM
+    fi
+    GH_USER="${OMIE_GH_USER:-$(git -C "$ROOT" remote get-url origin | sed -E 's#.*github\.com[:/]([^/]+)/.*#\1#')}"
+    if TOKEN=$(gh auth token -u "$GH_USER" 2>/dev/null); then
+        export GH_TOKEN="$TOKEN"
+    else
+        echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] [$LABEL] warning: no gh token for $GH_USER; push uses the default credentials"
     fi
     echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] [$LABEL] start: $*"
     set +e
