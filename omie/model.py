@@ -211,12 +211,19 @@ def forecast_candidates(
     transforms: tuple[str, ...] = TRANSFORMS,
     min_samples: int = 30,
     offset_weight: float = 1.0,
+    raw_offset_weight: float | None = None,
+    asinh_anchor: bool = False,
 ) -> dict[tuple, np.ndarray]:
     """Fit one issue and return candidate forecasts keyed by (window, alpha, transform).
 
     Each value is a (7, 24) array of local clock-hour forecasts for target days origin+1..origin+7.
     Only daily origins whose target is on or before `origin` are used for fitting.
+
+    The raw target is shifted by ``raw_offset_weight`` (default ``offset_weight``) times the target week's OMIP
+    settlement.  With ``asinh_anchor`` the asinh transform is applied to the price minus ``offset_weight`` times
+    OMIP, which is then added back; without it asinh works on the bare price (the PREREG-precio forecaster).
     """
+    raw_w = offset_weight if raw_offset_weight is None else float(raw_offset_weight)
     o = pd.Timestamp(origin).normalize()
     if isinstance(windows, dict):
         win_items = [(name, int(days)) for name, days in windows.items()]
@@ -289,8 +296,8 @@ def forecast_candidates(
 
                 # Raw target shifted by the target week's OMIP settlement (ridge offset).
                 if "raw" in transforms:
-                    off_tr = Xtr[:, omip_idx] * offset_weight
-                    off_x = x[omip_idx] * offset_weight
+                    off_tr = Xtr[:, omip_idx] * raw_w
+                    off_x = x[omip_idx] * raw_w
                     ytr = ytr_raw - off_tr
                     ym = float(ytr.mean())
                     rhs = Z.T @ (ytr - ym)
@@ -300,17 +307,23 @@ def forecast_candidates(
 
                 # Asinh variance-stabilising transform around the window median / MAD.
                 if "asinh" in transforms:
-                    med = float(np.median(ytr_raw))
-                    mad = float(np.median(np.abs(ytr_raw - med))) * 1.4826
+                    if asinh_anchor:
+                        a_tr = Xtr[:, omip_idx] * offset_weight
+                        a_x = x[omip_idx] * offset_weight
+                    else:
+                        a_tr, a_x = 0.0, 0.0
+                    yres = ytr_raw - a_tr
+                    med = float(np.median(yres))
+                    mad = float(np.median(np.abs(yres - med))) * 1.4826
                     if not np.isfinite(mad) or mad < 1e-6:
                         mad = 1.0
-                    yt = np.arcsinh((ytr_raw - med) / mad)
+                    yt = np.arcsinh((yres - med) / mad)
                     ym = float(yt.mean())
                     rhs = Z.T @ (yt - ym)
                     for a in alphas:
                         coef = np.linalg.solve(A0 + float(a) * eye, rhs)
                         pred_t = ym + float(z @ coef)
-                        out[(name, float(a), "asinh")][k - 1, hh] = med + mad * float(np.sinh(pred_t))
+                        out[(name, float(a), "asinh")][k - 1, hh] = med + mad * float(np.sinh(pred_t)) + a_x
     return out
 
 

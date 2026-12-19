@@ -223,3 +223,31 @@ def test_refresh_prices_for_score_with_no_issues(tmp_path, monkeypatch):
     s, missing = live._refresh_prices_for_score(tmp_path / "live", now=pd.Timestamp("2026-12-03 14:00", tz=live.TZ))
     assert len(s) == 48
     assert missing == []
+
+
+def test_score_v2_section_counts_only_weeks_with_combo_v2(tmp_path):
+    live_dir = tmp_path / "live" / "omie"
+    live_dir.mkdir(parents=True)
+    prices = _synthetic_prices()
+    origins = [pd.Timestamp("2025-01-05"), pd.Timestamp("2025-01-12"), pd.Timestamp("2025-01-19")]
+    for i, o in enumerate(origins):
+        _write_issue_csv(live_dir, o, 90.0 + i)
+    for o in origins[1:]:
+        p = live_dir / f"{o.date()}.csv"
+        f = pd.read_csv(p)
+        f["combo_v2"] = f["combo"] - 0.2
+        p.unlink()
+        f.to_csv(p, index=False)
+    v1_only = tmp_path / "v1"
+    v1_only.mkdir()
+    for o in origins:
+        g = pd.read_csv(live_dir / f"{o.date()}.csv").drop(columns=["combo_v2"], errors="ignore")
+        g.to_csv(v1_only / f"{o.date()}.csv", index=False)
+    kw = dict(prices=prices, omip=None, now=pd.Timestamp("2025-01-27 14:00", tz=od.TZ), n_boot=20, commit=False)
+    md = live.score_live(live_dir=live_dir, write=False, refresh=False, **kw)["markdown"]
+    md1 = live.score_live(live_dir=v1_only, write=False, refresh=False, **kw)["markdown"]
+    assert "Semanas puntuadas con v2: 2; sin v2: 1 (2025-01-05)" in md
+    v2_md = md.split("## Retador v2")[1]
+    assert "Meta v2: **no concluyente**" in v2_md or "Goal check unavailable" in v2_md
+    # the v1 part of the score does not depend on the v2 columns
+    assert md.split("## Retador v2")[0] == md1.split("## Retador v2")[0]
