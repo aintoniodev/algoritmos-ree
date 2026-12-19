@@ -708,7 +708,12 @@ def _history_origins(origin: pd.Timestamp, live_dir: Path, include_current: bool
 
 
 def _load_or_compute_candidates(
-    panel: dict, origins: list[pd.Timestamp], cache_read: Path, cache_write: Path, workers: int = 1
+    panel: dict,
+    origins: list[pd.Timestamp],
+    cache_read: Path,
+    cache_write: Path,
+    workers: int = 1,
+    cand_kwargs: dict | None = None,
 ) -> dict[pd.Timestamp, dict[tuple, np.ndarray]]:
     cache_write.mkdir(parents=True, exist_ok=True)
     out: dict[pd.Timestamp, dict[tuple, np.ndarray]] = {}
@@ -721,7 +726,9 @@ def _load_or_compute_candidates(
             z = np.load(p_write)
             out[o] = {bt._str_to_key(k): z[k].copy() for k in z.files}
         else:
-            cand = model.forecast_candidates(panel, o, windows=bt.WINDOWS, alphas=bt.ALPHAS, transforms=bt.TRANSFORMS)
+            cand = model.forecast_candidates(
+                panel, o, windows=bt.WINDOWS, alphas=bt.ALPHAS, transforms=bt.TRANSFORMS, **(cand_kwargs or {})
+            )
             tmp = p_write.with_name(p_write.stem + ".tmp.npz")
             np.savez(tmp, **{bt._key_to_str(k): v for k, v in cand.items()})
             os.replace(tmp, p_write)
@@ -738,8 +745,12 @@ def compute_ours(
     cache_read: Path = bt.CACHE,
     cache_write: Path | None = None,
     now=None,
+    cand_kwargs: dict | None = None,
 ) -> dict:
-    """Replay the frozen nested backtest pipeline and return the issue forecast and bands."""
+    """Replay the frozen nested backtest pipeline and return the issue forecast and bands.
+
+    ``cand_kwargs`` select a model variant (``omie.v2.CAND_KW``); its caches must be its own.
+    """
     t0 = time.time()
     o = pd.Timestamp(origin).normalize()
     origins = _history_origins(o, live_dir or OUT_DIR)
@@ -751,7 +762,7 @@ def compute_ours(
         end=o,
     )
     cache_write = cache_write or bt.CACHE
-    cand = _load_or_compute_candidates(panel, origins, cache_read, cache_write)
+    cand = _load_or_compute_candidates(panel, origins, cache_read, cache_write, cand_kwargs=cand_kwargs)
     weekly_table = bt.build_weekly_table(prices, omip)
     selection = bt.walk_forward_select(
         origins,
@@ -964,11 +975,17 @@ def run_rivals(origin: pd.Timestamp, prices, weather, omip, workdir: Path) -> di
 # --------------------------------------------------------------------------------------------------
 # Day-level cheap probabilities and pick
 # --------------------------------------------------------------------------------------------------
-def _load_model_history(origin: pd.Timestamp, live_dir: Path) -> pd.DataFrame:
-    """Hourly ours, lear and dnn forecasts of every issue before ``origin`` (backtest, then live files)."""
+def _load_model_history(
+    origin: pd.Timestamp, live_dir: Path, ours_col: str = "ours", base: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """Hourly ours, lear and dnn forecasts of every issue before ``origin`` (backtest, then live files).
+
+    ``ours_col`` names the live CSV column used as ``ours`` (``ours_v2`` for the challenger, whose backtest
+    ``base`` is `omie.v2.backtest_base`); live issues where it is missing or empty are left out.
+    """
     from omie import combo
 
-    b = combo.backtest_base()
+    b = combo.backtest_base() if base is None else base
     frames = [b[b["origin"] < origin]]
     if live_dir.exists():
         for p in sorted(live_dir.glob("*.csv")):
@@ -979,7 +996,9 @@ def _load_model_history(origin: pd.Timestamp, live_dir: Path) -> pd.DataFrame:
             if lo >= origin or lo in set(b["origin"]):
                 continue
             f = pd.read_csv(p)
-            if not {"time_utc", "ours", "lear", "dnn"} <= set(f.columns):
+            if not {"time_utc", ours_col, "lear", "dnn"} <= set(f.columns):
+                continue
+            if not np.isfinite(f[ours_col].to_numpy(dtype=float)).all():
                 continue
             frames.append(
                 pd.DataFrame(
@@ -987,7 +1006,7 @@ def _load_model_history(origin: pd.Timestamp, live_dir: Path) -> pd.DataFrame:
                         "origin": lo,
                         "time": pd.to_datetime(f["time_utc"], utc=True),
                         "lead": f["lead"].astype(int),
-                        "ours": f["ours"].astype(float),
+                        "ours": f[ours_col].astype(float),
                         "lear": f["lear"].astype(float),
                         "dnn": f["dnn"].astype(float),
                     }
@@ -1055,6 +1074,43 @@ def pick_cheapest_weekday(cur: pd.DataFrame, origin: pd.Timestamp) -> str:
 # --------------------------------------------------------------------------------------------------
 # Git plumbing
 # --------------------------------------------------------------------------------------------------
+V2_COLUMNS = ["combo_v2", "combo_v2_lo80", "combo_v2_hi80", "ours_v2", "pick_v2"]
+
+
+def _add_v2(
+    merged: pd.DataFrame, origin: pd.Timestamp, inputs: dict, out_dir: Path, cache_write: Path | None, now=None
+) -> pd.DataFrame:
+    """Add the PREREG-precio-v2 columns: ours_v2, its combination with LEAR and DNN, band and Mon-Fri pick."""
+    from omie import v2
+
+    res = compute_ours(
+        origin,
+        inputs["prices"],
+        inputs["weather"],
+        inputs["omip"],
+        live_dir=out_dir,
+        cache_read=v2.CACHE,
+        cache_write=cache_write or v2.CACHE,
+        now=now,
+        cand_kwargs=v2.CAND_KW,
+    )
+    o2 = res["frame"][["time", "lead", "yhat"]].rename(columns={"yhat": "ours_v2"})
+    o2["time"] = pd.to_datetime(o2["time"], utc=True)
+    m = merged.merge(o2, on=["time", "lead"], how="left")
+    if len(m) != len(merged) or not np.isfinite(m["ours_v2"].to_numpy(dtype=float)).all():
+        raise LiveError("ours_v2 does not cover every issue hour")
+    cur = m[["time", "lead", "ours_v2", "lear", "dnn"]].rename(columns={"ours_v2": "ours"})
+    cur["origin"] = origin
+    hist = _load_model_history(origin, out_dir, ours_col="ours_v2", base=v2.backtest_base())
+    cf = v2.combo_v2_frame(pd.concat([hist, cur], ignore_index=True), inputs["prices"])
+    c = cf[cf["origin"] == origin][["time", "yhat", "lo", "hi"]]
+    m = m.merge(c.rename(columns={"yhat": "combo_v2", "lo": "combo_v2_lo80", "hi": "combo_v2_hi80"}), on="time")
+    if len(m) != len(merged) or not np.isfinite(m[["combo_v2", "combo_v2_lo80", "combo_v2_hi80"]].to_numpy()).all():
+        raise LiveError("combo_v2 does not cover every issue hour")
+    m["pick_v2"] = pick_cheapest_weekday(m[["time", "lead", "combo_v2"]].rename(columns={"combo_v2": "yhat"}), origin)
+    return m
+
+
 def _git(repo: Path, args: list[str], env: dict | None = None, input_bytes: bytes | None = None) -> str:
     full_env = dict(os.environ)
     if env:
@@ -1280,6 +1336,24 @@ def issue_live(
         merged.loc[weekend, "p_cheap"] = np.nan
         pick = pick_cheapest_weekday(combo_cur, origin)
         merged["pick"] = pick
+        # Challenger v2 (PREREG-precio-v2.md), computed after the preregistered combination: a failure leaves
+        # every v1 column as it is and the v2 columns empty.
+        t1 = time.time()
+        try:
+            merged = _add_v2(
+                merged,
+                origin,
+                inputs,
+                out_dir,
+                cache_write=(tmp_dir / "cache_ours_v2" if dry_run else None),
+                now=now,
+            )
+            v2_status = {"ok": True}
+        except Exception as exc:  # noqa: BLE001 - the challenger must never block the preregistered issue
+            for c in V2_COLUMNS:
+                merged[c] = "" if c == "pick_v2" else np.nan
+            v2_status = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        timings["v2"] = time.time() - t1
         cols = [
             "time_utc",
             "local_time",
@@ -1299,10 +1373,12 @@ def issue_live(
             "w_ours",
             "w_lear",
             "w_dnn",
+            *V2_COLUMNS,
         ]
         out = merged[cols].sort_values(["lead", "time_utc"]).reset_index(drop=True)
         csv_bytes = out.to_csv(index=False, na_rep="").encode()
         inputs_obj = dict(manifest)
+        inputs_obj["v2"] = v2_status
         inputs_obj["wall_seconds"] = round(time.time() - t0, 3)
         inputs_obj["timings"] = {k: round(v, 3) for k, v in timings.items()}
         inputs_bytes = (json.dumps(inputs_obj, indent=2, sort_keys=True) + "\n").encode()
@@ -1376,6 +1452,10 @@ def _live_csv_frames(path: Path) -> tuple[pd.DataFrame, dict[str, pd.DataFrame],
                 "lead": f["lead"],
                 "yhat": f[name].astype(float),
             }
+        )
+    if "combo_v2" in f.columns:
+        models["combo_v2"] = pd.DataFrame(
+            {"origin": origin.date(), "time": f["time"], "lead": f["lead"], "yhat": f["combo_v2"].astype(float)}
         )
     band = f[["time", "lead", "combo_lo80", "combo_hi80"]].copy()
     prob_map = {}
@@ -1605,6 +1685,30 @@ def _score_markdown(
     return "\n".join(md) + "\n"
 
 
+def _v2_section(parts: dict[str, list[pd.DataFrame]], missing: list[str], prices: pd.Series, omip) -> str:
+    """Challenger goal (PREREG-precio-v2.md) on the weeks where combo_v2 was issued."""
+    n = len(parts["combo_v2"])
+    md = ["", "## Retador v2 (PREREG-precio-v2.md)", ""]
+    md += [f"Semanas puntuadas con v2: {n}; sin v2: {len(missing)}" + (f" ({', '.join(missing)})" if missing else "")]
+    md += [""]
+    if n == 0:
+        return "\n".join(md + ["Todavía no hay semanas de v2 puntuadas.", ""]) + "\n"
+    try:
+        frames = {k: pd.concat(v, ignore_index=True) for k, v in parts.items()}
+        g = mt.goal(frames, prices, omip, candidate="combo_v2")
+        rows = []
+        for name, c in g["conditions"].items():
+            val = c.get("value")
+            val = ", ".join(f"{k} {mt._fmt(v)}" for k, v in val.items()) if isinstance(val, dict) else mt._fmt(val)
+            rows.append([name, val, str(c.get("threshold")), "yes" if c.get("pass") else "no"])
+        md += [mt._md_table(["condition", "value", "threshold", "pass"], rows), ""]
+        label = "no concluyente" if n < MIN_SCORED_WEEKS else ("alcanzada" if g["pass"] else "no alcanzada")
+        md += [f"Meta v2: **{label}**.", ""]
+    except (ValueError, KeyError, ZeroDivisionError, IndexError, TypeError) as exc:
+        md += [f"Goal check unavailable: {type(exc).__name__}: {exc}", ""]
+    return "\n".join(md) + "\n"
+
+
 def build_live_omip_table(live_dir: Path, base_omip: pd.DataFrame | None = None) -> pd.DataFrame | None:
     paths = sorted(live_dir.glob("*.csv")) if live_dir.exists() else []
     if not paths:
@@ -1670,6 +1774,8 @@ def score_live(
     csv_files = sorted(live_dir.glob("*.csv")) if live_dir.exists() else []
     scored: list[pd.DataFrame] = []
     models_by_name: dict[str, list[pd.DataFrame]] = {n: [] for n in SCORE_MODELS}
+    v2_parts: dict[str, list[pd.DataFrame]] = {n: [] for n in ("combo_v2", "lear", "dnn")}
+    v2_missing: list[str] = []
     band_parts = []
     prob_map: dict[pd.Timestamp, float] = {}
     pending: list[str] = []
@@ -1694,6 +1800,15 @@ def score_live(
             m = models[name]
             m = m[_local_day_index(m["time"]).isin(target_set)]
             models_by_name[name].append(m)
+        v2m = models.get("combo_v2")
+        if v2m is not None:
+            v2m = v2m[_local_day_index(v2m["time"]).isin(target_set)]
+        if v2m is not None and len(v2m) and np.isfinite(v2m["yhat"].to_numpy(dtype=float)).all():
+            v2_parts["combo_v2"].append(v2m)
+            for name in ("lear", "dnn"):
+                v2_parts[name].append(models_by_name[name][-1])
+        else:
+            v2_missing.append(str(origin.date()))
         band = info["band"].copy()
         band["time"] = pd.to_datetime(band["time"], utc=True)
         band_parts.append(band)
@@ -1713,6 +1828,7 @@ def score_live(
         else pd.DataFrame(columns=["time", "lead", "combo_lo80", "combo_hi80"])
     )
     md = _score_markdown(scored, models_frames, prices, omip, band_df, prob_map, n_boot=n_boot, now=now)
+    md += _v2_section(v2_parts, v2_missing, prices, omip)
     if pending:
         md += f"\nPending (prices not complete yet): {', '.join(pending)}.\n"
     if missing_prices:

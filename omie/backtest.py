@@ -75,7 +75,7 @@ def _str_to_key(s: str) -> tuple:
 def _fit_and_save(origin: pd.Timestamp) -> pd.Timestamp:
     assert _PANEL is not None
     cache_dir = Path(_WORKER_CACHE[0])  # type: ignore[name-defined]
-    cand = model.forecast_candidates(_PANEL, origin, windows=WINDOWS, alphas=ALPHAS, transforms=TRANSFORMS)
+    cand = model.forecast_candidates(_PANEL, origin, windows=WINDOWS, alphas=ALPHAS, transforms=TRANSFORMS, **_CAND_KW)
     path = _cache_file(cache_dir, origin)
     tmp = path.with_name(path.stem + ".tmp.npz")
     np.savez(tmp, **{_key_to_str(k): v for k, v in cand.items()})
@@ -84,6 +84,7 @@ def _fit_and_save(origin: pd.Timestamp) -> pd.Timestamp:
 
 
 _WORKER_CACHE: list[str] = [""]
+_CAND_KW: dict = {}
 
 
 def _load_candidates(cache_dir: Path, origin: pd.Timestamp) -> dict[tuple, np.ndarray]:
@@ -96,13 +97,20 @@ def ensure_candidates(
     origins: list[pd.Timestamp],
     cache_dir: Path = CACHE,
     workers: int = 1,
+    cand_kwargs: dict | None = None,
 ) -> dict[pd.Timestamp, dict[tuple, np.ndarray]]:
-    """Compute missing issue candidates in parallel workers, cached per issue (resumable)."""
+    """Compute missing issue candidates in parallel workers, cached per issue (resumable).
+
+    ``cand_kwargs`` go to `model.forecast_candidates` (empty for the PREREG-precio model); each variant needs
+    its own ``cache_dir``.
+    """
     global _PANEL
     cache_dir.mkdir(parents=True, exist_ok=True)
     missing = [o for o in origins if not _cache_file(cache_dir, o).exists()]
     if missing:
         _PANEL = panel
+        _CAND_KW.clear()
+        _CAND_KW.update(cand_kwargs or {})
         _WORKER_CACHE[0] = str(cache_dir)
         if workers <= 1:
             for i, o in enumerate(missing, 1):
