@@ -12,7 +12,8 @@ blend weights on earlier months, and the posts on targets of days <= D-2.  The d
 (gridfc.dataset.audit_asof) and the run aborts if anything stamped after the issue time is in it.
 
 Every run also stores, hour by hour for D, the extra series the intraday models read (live/series/D.csv, same
-commit, never rewritten): the PREREG-3 blend, the F1 blend and its three members, the blend before the posts and gridfc.stack.g4.
+commit, never rewritten): the PREREG-3 blend, the F1 blend and its three members, the blend before the posts, gridfc.stack.g4,
+the Kalman member and the PREREG-4 forecast (its three-member blend with the same posts) as it would have been issued.
 
 Every run also stores the weather forecast it downloaded (live/weather/D.csv).  `--score` downloads the archived
 forecast for the same dates later and compares the two: if they differ, the backtest weather is not the weather
@@ -41,7 +42,7 @@ LIVE = ROOT / "live"
 BRANCH = "main"
 BASELINE = "openstef_xgboost_2016"
 MIN_DAYS = 30                 # PREREG.md: nothing is declared before 30 scored prospective days
-COUNT_FROM = "2026-12-18"     # PREREG-4.md: first target day issued by the round-3 stack; earlier days apart
+COUNT_FROM = "2026-12-23"     # PREREG-5.md: first target day issued with the Kalman member; earlier days apart
 TARGET_MAE = 240.0
 WX_TOL = 1e-6                 # live weather must equal the archive (same model run), up to float formatting
 WX_SETTLE_DAYS = 4            # compare a snapshot with the archive once the archive month is at least this old
@@ -81,6 +82,9 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
         f1, _, _ = stack.history_blend(stack.F1_POOL, str(M), ds)
         F1 = stack.members_frame(stack.F1_POOL, str(M), ds)
         out["r3_blend_mw"] = p.reindex(rows)
+        out["r3_kalman_mw"] = C["r3_kalman"].reindex(rows)
+        p4, _, _ = stack.history_blend(stack.P4_POOL, str(M), ds)
+        out["prereg4_mw"] = stack.issued(p4, C, ds).reindex(rows)
         out["old_blend_mw"] = old.reindex(rows)
         out["f1_blend_mw"] = f1.reindex(rows)
         for k in stack.F1_POOL:
@@ -118,7 +122,9 @@ SERIES = {"r3_blend_mw": "nested blend of gridfc.stack.POOL before the posts",
           "f1_blend_mw": "nested blend of gridfc.stack.F1_POOL (F1 ridge, F1 MLP, gbm_reg), no posts",
           "f1_ridge_mw": "F1 ridge member after a2post", "f1_mlp_mw": "F1 MLP member after a2post",
           "f1_gbm_reg_mw": "gbm_reg member (raw)",
-          "g4_mw": "gridfc.stack.g4: regression adapter (radiation, HDD, CDD) on ridge_v2"}
+          "g4_mw": "gridfc.stack.g4: regression adapter (radiation, HDD, CDD) on ridge_v2",
+          "r3_kalman_mw": "Kalman ridge member (gridfc.kalman, raw), from PREREG-5",
+          "prereg4_mw": "PREREG-4 forecast: nested blend of gridfc.stack.P4_POOL with the same posts, from PREREG-5"}
 
 
 def write_forecast(out: pd.DataFrame, wx: pd.DataFrame, meta: dict, issued_at: pd.Timestamp, dry=False) -> list:
