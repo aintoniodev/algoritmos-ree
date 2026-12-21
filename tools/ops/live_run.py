@@ -172,6 +172,11 @@ def check_leftovers(git: Git) -> list[str]:
     return found
 
 
+def _is_forecast_code(path: str) -> bool:
+    """Paths whose change can affect the day-ahead forecast output."""
+    return path.startswith("gridfc/") or path in ("esios_scale.csv", "uv.lock", "pyproject.toml")
+
+
 def check_origin(git: Git, branch: str) -> list[str]:
     """Fetch only; anything on origin that HEAD lacks is reported, never integrated here."""
     r = git("fetch", "-q", "origin", branch, timeout=NET_TIMEOUT_S)
@@ -184,6 +189,11 @@ def check_origin(git: Git, branch: str) -> list[str]:
             " 09:50, otherwise the 09:50 run must merge them after the issue"
         ]
     return []
+
+
+def _only_behind_origin(findings: list[str], branch: str) -> bool:
+    """True when the only pre-flight finding is origin/<branch> having commits this checkout lacks."""
+    return len(findings) == 1 and findings[0].startswith(f"origin/{branch} has ")
 
 
 def check_frozen(root: Path, frozen: Sequence[str]) -> list[str]:
@@ -370,7 +380,7 @@ def push_with_merge(
 
 
 def merged_code(git: Git, since: str, frozen: Sequence[str]) -> int:
-    """What a recovery merge brought in; CODE_CHANGED if anything outside live/, after re-running the frozen check."""
+    """What a recovery merge brought in; CODE_CHANGED if frozen check fails or forecast code changed."""
     paths = git.out("diff", "--name-only", f"{since}..HEAD").splitlines()
     shown = ", ".join(paths[:10]) + (f" and {len(paths) - 10} more" if len(paths) > 10 else "")
     say(f"the recovery merge brought in {len(paths)} path(s): {shown or 'none'}")
@@ -380,11 +390,15 @@ def merged_code(git: Git, since: str, frozen: Sequence[str]) -> int:
     problems = check_frozen(git.root, frozen)
     for p in problems:
         say(p)
-    say(
-        f"production code changed by the recovery merge: {len(code)} files, frozen check:"
-        f" {'FAILED' if problems else 'OK'}"
-    )
-    return CODE_CHANGED
+    forecast_code = [p for p in code if _is_forecast_code(p)]
+    if problems or forecast_code:
+        say(
+            f"production code changed by the recovery merge: {len(code)} files"
+            f" ({len(forecast_code)} forecast), frozen check: {'FAILED' if problems else 'OK'}"
+        )
+        return CODE_CHANGED
+    say(f"INFO: recovery merge brought in {len(code)} non-forecast path(s); frozen check: OK")
+    return 0
 
 
 def deliver(
@@ -441,14 +455,18 @@ def run(
     findings: list[str] = []
     branch = resolve_branch(git, findings)
     findings += guarded("pre-flight", findings, lambda: preflight(git, branch, frozen), [])
-    for f in findings:
-        say(f"PRE-FLIGHT: {f}")
     before = guarded("listing live/", findings, lambda: live_files(root), None)
-    say(f"running {' '.join(job)}" + (" despite the pre-flight findings" if findings else ""))
+    behind_only = _only_behind_origin(findings, branch)
+    if behind_only:
+        say(f"INFO: {findings[0]}")
+    else:
+        for f in findings:
+            say(f"PRE-FLIGHT: {f}")
+    say(f"running {' '.join(job)}" + (" despite the pre-flight findings" if findings and not behind_only else ""))
     rc = subprocess.run(job, cwd=root, check=False).returncode
     say(f"job exited {rc}")
     deadline = time.monotonic() + RECOVERY_S
-    code = PREFLIGHT if findings else 0
+    code = 0 if (not findings or behind_only) else PREFLIGHT
     if prepare:
         code |= JOB_FAILED if rc else 0
     else:

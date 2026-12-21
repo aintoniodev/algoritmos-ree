@@ -216,9 +216,10 @@ def test_live_forecast_is_identical_when_everything_after_issue_time_is_garbage(
 @pytest.mark.data
 def test_live_run_later_than_issue_time_still_cuts_data_at_issue_time(offline, clean_issue):
     E = emission_time(LIVE_DAY)
-    a, m0 = clean_issue[0][["gridfc_mw"]], clean_issue[2]
+    a, m0 = clean_issue[0].drop(columns="openstef_mw"), clean_issue[2]
     load_dataset.cache_clear()
     b, _, m1 = live.issue(LIVE_DAY, E + pd.Timedelta(hours=7), with_baseline=False)
+    assert list(a.columns) == list(b.columns)  # the forecast and every series of the issue
     assert np.allclose(a.values, b.values, rtol=0, atol=1e-6) and m1["late"] and not m0["late"]
 
 
@@ -235,6 +236,12 @@ def test_live_matches_the_backtest_forecast_of_the_same_day(offline, ds, clean_i
     # the stack refits its members on the cut dataset: float noise of ~0.02 MW, not a different forecast
     assert np.allclose(out["r3_blend_mw"].values, h.reindex(out.index).values, rtol=0, atol=0.05)
     assert np.allclose(out["gridfc_mw"].values, final.reindex(out.index).values, rtol=0, atol=0.05)
+    # PREREG-5: the Kalman member is walked again on the cut dataset; the PREREG-4 forecast is kept alongside
+    C = stack.members_frame(stack.POOL, "2026-11", ds)
+    assert np.allclose(out["r3_kalman_mw"].values, C["r3_kalman"].reindex(out.index).values, rtol=0, atol=0.05)
+    h4, _, _ = stack.history_blend(stack.P4_POOL, "2026-11", ds)
+    p4 = stack.issued(h4, C, ds)
+    assert np.allclose(out["prereg4_mw"].values, p4.reindex(out.index).values, rtol=0, atol=0.05)
     rv = pd.concat(
         [ev.month_preds("ridge_v2", m, ds, allow_test=True) for m in pd.period_range("2026-07", "2026-11", freq="M")]
     )

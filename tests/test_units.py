@@ -374,11 +374,11 @@ def test_origin_moved_is_merged_keeping_the_forecast_commit_and_its_date(
     repos: dict[str, Path], capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _dev_pushes(repos)
-    # pre-flight saw the checkout behind origin, and the merge brought in a path outside live/
-    assert _wrap(repos, "ok") == live_run.PREFLIGHT | live_run.CODE_CHANGED
+    # pre-flight saw the checkout behind origin, and the merge brought in only a non-forecast path (notes.txt)
+    assert _wrap(repos, "ok") == 0
     prod, rel = repos["prod"], f"live/{DAY}.csv"
     out = capfd.readouterr().out
-    assert "merged origin/main" in out and "brought in 1 path(s): notes.txt" in out
+    assert "INFO:" in out and "merged origin/main" in out and "brought in 1 path(s): notes.txt" in out
     local = _git(prod, "log", "--diff-filter=A", "--format=%H %cI", "--", rel)
     (on_origin,) = _origin_log(repos, "%H %cI", rel)
     assert on_origin == local and on_origin.endswith(ISSUED_AT), "the forecast commit must reach origin unchanged"
@@ -445,7 +445,7 @@ def test_merge_blocked_by_local_changes_gives_up_cleanly(
     prod = repos["prod"]
     (prod / "notes.txt").write_text("local edit\n")
     code = _wrap(repos, "ok")
-    assert code == live_run.PREFLIGHT | live_run.UNPUSHED | live_run.JOB_FAILED
+    assert code == live_run.UNPUSHED | live_run.JOB_FAILED
     assert "notes.txt" in capfd.readouterr().out
     assert (prod / "notes.txt").read_text() == "local edit\n"
     assert _git(prod, "log", "-1", "--format=%s") == f"live: forecast for {DAY}"
@@ -510,12 +510,12 @@ def test_prepare_writes_nothing_and_reports_nothing_missing(
     assert "PRE-FLIGHT" not in out and "no commit adds" not in out
     head = _git(prod, "rev-parse", "HEAD")
     _dev_pushes(repos)
-    assert live_run.run(prod, job, frozen, prepare=True, day=DAY) == live_run.PREFLIGHT
+    assert live_run.run(prod, job, frozen, prepare=True, day=DAY) == 0
     out = capfd.readouterr().out
-    assert "origin/main has 1 commit(s) this checkout lacks" in out and "pull --ff-only" in out
+    assert "INFO: origin/main has 1 commit(s) this checkout lacks" in out and "pull --ff-only" in out
     assert _git(prod, "rev-parse", "HEAD") == head, "pre-flight never integrates"
     job = [sys.executable, "-c", "raise SystemExit(3)"]
-    assert live_run.run(prod, job, frozen, prepare=True, day=DAY) == live_run.PREFLIGHT | live_run.JOB_FAILED
+    assert live_run.run(prod, job, frozen, prepare=True, day=DAY) == live_run.JOB_FAILED
 
 
 def test_a_crashing_pre_flight_never_stops_the_job(
@@ -574,7 +574,7 @@ def test_code_brought_in_by_the_recovery_merge_is_flagged(
     _git(dev, "commit", "-q", "-am", "change the frozen code")
     _git(dev, "push", "-q", "origin", "main")
     code = _wrap(repos, "ok")
-    assert code == live_run.PREFLIGHT | live_run.CODE_CHANGED
+    assert code == live_run.CODE_CHANGED
     out = capfd.readouterr().out
-    assert "production code changed by the recovery merge: 1 files, frozen check: OK" in out
+    assert "production code changed by the recovery merge: 1 files (1 forecast), frozen check: OK" in out
     assert _origin_log(repos, "%s", f"live/{DAY}.csv") == [f"live: forecast for {DAY}"], "the forecast went first"
