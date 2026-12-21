@@ -15,7 +15,8 @@ def table(t):
 def fit(X,y,i,days,a,hl,rel):
     r=np.arange(max(0,i-days),i-6); r=r[np.isfinite(y[r])&np.isfinite(X[r]).all(1)]
     w=.5**((i-r)/hl); s=rel[r]; Y=y[r]-s; w=w/w.sum(); m=w@X[r]; sd=np.sqrt(w@(X[r]-m)**2)+1e-9; Z=(X[r]-m)/sd; ym=w@Y
-    b=np.linalg.solve((Z*w[:,None]).T@Z+a*np.eye(Z.shape[1]),(Z*w[:,None]).T@(Y-ym)); return rel[i]+ym+np.clip((X[i]-m)/sd,-4,4)@b
+    b=np.linalg.solve((Z*w[:,None]).T@Z+a*np.eye(Z.shape[1]),(Z*w[:,None]).T@(Y-ym)); z=np.clip((X[i]-m)/sd,-4,4)
+    return rel[i]+ym+np.where(np.isfinite(z),z,0.)@b  # a missing input counts as its past mean
 if __name__=="__main__":
     t=fast.load(); d,y=table(t); I=[t.pos(o) for o in lab.DEV]; print(sorted(d)); 
     e=lambda p:np.abs(np.array(p)-y[I]).mean()

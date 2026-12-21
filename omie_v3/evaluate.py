@@ -14,6 +14,7 @@ else:
     F.update({n:combo._load(n) for n in ("lear","dnn","ours","combo","ours_v2","combo_v2")})
     F["combo_v3"]=v3.combine(F["v3"],F["lear"],F["dnn"],pr); F["combo_v3"].to_parquet(combo.FORECASTS+"/combo_v3.parquet",index=False); F["v3"].to_parquet(combo.FORECASTS+"/ours_v3.parquet",index=False)
 for n,f in F.items():
+    assert np.isfinite(f.yhat).all(), n
     y=pr.reindex(pd.to_datetime(f.time,utc=True)).to_numpy(); e=f.yhat.to_numpy()-y; g=pd.Series(e).groupby(f.origin.to_numpy())
     print(f"{n:9s} n={g.ngroups} MAE {abs(e).mean():.3f} weekly {g.mean().abs().mean():.3f} leads",pd.Series(abs(e)).groupby(f.lead.to_numpy()).mean().round(1).tolist())
 if split=="test":
