@@ -36,7 +36,9 @@ def weather_days(weather: pd.DataFrame) -> tuple[pd.DatetimeIndex, dict]:
             for k in range(1, 7):
                 c = prev_col(v, a, k)
                 m = arr[:, pos[c], :] if c in pos else np.full((len(dates), 24), np.nan)
-                before = np.asarray(dates < pd.Timestamp(ARCHIVE_START[v]))[:, None]  # never fill later gaps: that would leak
+                before = np.asarray(dates < pd.Timestamp(ARCHIVE_START[v]))[
+                    :, None
+                ]  # never fill later gaps: that would leak
                 out[(v, a, k)] = np.where(np.isfinite(m) | ~before, m, h)
             out[(v, a, 0)] = out[(v, a, 1)]
     return dates, out
@@ -78,7 +80,7 @@ def build(prices: pd.Series, weather: pd.DataFrame, omip: pd.DataFrame, origins:
         )
         f["y"] = np.stack([day(pd_, pm, origins + pd.Timedelta(days=k)) for k in range(1, 8)], axis=1)
         f["p_wd"] = np.stack([day(pd_, pm, origins + pd.Timedelta(days=k - 7)) for k in range(1, 8)], axis=1)
-        for v, a in {(v, a) for v, a, _ in W}:
+        for v, a in sorted({(v, a) for v, a, _ in W}):  # fixed order: the trees depend on it
             tgt = np.stack(
                 [day(wd, W[(v, a, min(k, 6))], origins + pd.Timedelta(days=min(k, 6))) for k in range(1, 8)], axis=1
             )
@@ -104,7 +106,10 @@ def build(prices: pd.Series, weather: pd.DataFrame, omip: pd.DataFrame, origins:
     f["post_hol"] = b2([(d - pd.Timedelta(days=1)).date() in hol for d in t])
     f["sat"], f["sun"], f["mon"] = b2(t.day_of_week == 5), b2(t.day_of_week == 6), b2(t.day_of_week == 0)
     f["xmas"] = b2([(d.month == 12 and d.day >= 23) or (d.month == 1 and d.day <= 6) for d in t])
-    f["doy_s"], f["doy_c"] = b2(np.sin(2 * np.pi * t.day_of_year / 365.25)), b2(np.cos(2 * np.pi * t.day_of_year / 365.25))
+    f["doy_s"], f["doy_c"] = (
+        b2(np.sin(2 * np.pi * t.day_of_year / 365.25)),
+        b2(np.cos(2 * np.pi * t.day_of_year / 365.25)),
+    )
     # OMIP
     om = omip.copy()
     om.index = pd.DatetimeIndex(om.index).normalize()

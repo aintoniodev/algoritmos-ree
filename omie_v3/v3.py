@@ -1,7 +1,7 @@
 """v3 forecaster (challenger): ridges that see past weather, with exponential memory and a weather-aware weekly level.
 
 ``forecast(t, origins)`` -> {origin: (7, 24)}: half the mean of six ridges per (lead, hour) (half-lives 120, 200, 400
-days; target shifted by 0 or 0.5 x OMIP; alpha 100) and half the mean of three gradient-boosted tree models on prices
+days; target shifted by 0 or 0.5 x OMIP; alpha 100) and half the mean of twelve gradient-boosted tree models on prices
 relative to their level, moved half-way to the weekly level of `week.fit`.
 Every choice was made on the 2024 issues only.
 """
@@ -11,9 +11,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from omie import combo, v2
+from omie import combo, model, v2
 from omie import dataset as ds
-from omie import model
 from omie_v3 import fast, gram, lab
 from omie_v3 import week as wk
 
@@ -22,7 +21,7 @@ OMIP_SHIFTS = (0.0, 0.5)
 ALPHA = 100
 ANCHOR = 0.5
 TREE_WEIGHT = 0.5
-TREE_SEEDS = (0, 1, 2)
+TREE_SEEDS = tuple(range(12))
 TREES = {"mode": "ratio", "frac": 1 / 7, "n": 150, "lr": 0.1, "mc": 30, "hl": 300}
 WEEK_ALPHA, WEEK_HL = 1, 200
 WEEK_COLS = ("omip", "pm", "f_", "d0_", "d1_", "m7_", "m28_")
