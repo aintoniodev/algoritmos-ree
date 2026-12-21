@@ -118,8 +118,9 @@ def test_filter_follows_a_drifting_coefficient_better_than_its_frozen_prior(synt
 
 # ------------------------------------------------------------------ stack wiring
 def test_kalman_is_the_fourth_blend_member_and_not_a_post_member():
-    assert stack.POOL == ["r3_ridge", "f1_mlp", "gbm_reg", "r3_kalman"]
-    assert stack.POST_MEMBERS == stack.P4_POOL == ["r3_ridge", "f1_mlp", "gbm_reg"]
+    assert stack.P5_POOL == ["r3_ridge", "f1_mlp", "gbm_reg", "r3_kalman"]
+    assert stack.P4_POOL == ["r3_ridge", "f1_mlp", "gbm_reg"]
+    assert stack.POOL[-1] == "k2_kalman" and stack.POST_MEMBERS == stack.POOL[:-1]
     tasks = {n for n, _ in base_tasks(["r3_kalman"], [pd.Period("2023-12", "M"), pd.Period("2026-12", "M")])}
     assert tasks == set(), "nothing to fit: the walk runs in the issuing process"
 
@@ -137,7 +138,7 @@ def test_issued_forecast_ignores_the_kalman_column():
         y_raw, valid = y, pd.Series(True, index=idx)
 
     a = stack.issued(p, C, _DS)
-    b = stack.issued(p, C.assign(r3_kalman=1e9), _DS)
+    b = stack.issued(p, C.assign(k2_kalman=1e9, r3_kalman=1e9, r3_ridge=1e9), _DS)
     assert np.array_equal(a.values, b.values)
 
 

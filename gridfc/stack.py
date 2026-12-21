@@ -1,5 +1,6 @@
-"""Day-ahead stack of PREREG-5: nested blend of [trend-term ridge bag, F1 MLP, gbm_reg, Kalman ridge], then the
-anchor post and the special-day posts (gridfc.posts) on the first three members, as in PREREG-4.
+"""Day-ahead stack of PREREG-6: nested blend of [trend-term ridge bag, F1 MLP, gbm_reg, Kalman ridge], then the
+anchor post and the special-day posts (gridfc.posts) on the first three members, as in PREREG-5; the bag and the
+Kalman ridge read the seven calendar columns of gridfc.k2.  The PREREG-5 stack is still computed, as a reference.
 
     uv run python -m gridfc.stack backtest [--to 2026-11] [--research DIR]   rebuild 2019..--to from data/, score it
 
@@ -12,6 +13,8 @@ Members (each a gridfc.eval month forecast, cached in data/preds/<name>/<M>.parq
   gbm_reg    production LightGBM, unchanged.
   r3_kalman  Kalman-filtered ridge on the design of the bag, updated daily with targets <= D-2 (gridfc.kalman); raw,
              no a2post.  Added by PREREG-5.
+  k2_ridge, k2_kalman   r3_ridge and r3_kalman with the columns of gridfc.k2 appended to their design (PREREG-6); the
+             issued forecast reads these two, the PREREG-5 reference the two above.
   f1_ridge   regime ridge on the F1 rebase term (float64), a2post; member of the F1 blend (persisted, not issued).
 Days < 2024-01-01 come from the unfilled designs, later days from the obs-filled ones (gridfc.regime.splice).
 
@@ -35,15 +38,17 @@ from . import kalman, regime  # noqa: F401  (gridfc.kalman registers r3_kalman)
 SLOPE = 0.08
 BAG = {"hl1460": dict(alpha=3.0, hl=1460.0, nocovid=False), "alpha2": dict(alpha=2.0, hl=730.0, nocovid=False),
        "nocovid": dict(alpha=3.0, hl=730.0, nocovid=True)}
-POOL = ["r3_ridge", "f1_mlp", "gbm_reg", "r3_kalman"]     # issued forecast (then posts), PREREG-5
-POST_MEMBERS = ["r3_ridge", "f1_mlp", "gbm_reg"]          # members the posts read (anchor mean, special shifts)
-P4_POOL = POST_MEMBERS                                    # the PREREG-4 blend, kept as a live reference series
+POOL = ["k2_ridge", "f1_mlp", "gbm_reg", "k2_kalman"]     # issued forecast (then posts), PREREG-6
+POST_MEMBERS = ["k2_ridge", "f1_mlp", "gbm_reg"]          # members the posts read (anchor mean, special shifts)
+P5_POOL = ["r3_ridge", "f1_mlp", "gbm_reg", "r3_kalman"]  # the PREREG-5 blend, kept as a live reference series
+P4_POOL = ["r3_ridge", "f1_mlp", "gbm_reg"]               # the PREREG-4 blend; the posts of both read these members
 F1_POOL = ["f1_ridge", "f1_mlp", "gbm_reg"]
 HIST_START, SCORE_START = "2020-04", "2021-04"
 RIDGE_START, MLP_START = "2019-11", "2019-04"
 CUT_MONTH = pd.Period("2024-01", "M")
 # fitted in the parent process (they share one design per dataset); never sent to gridfc.eval.prefit_live workers
-INPROCESS = {"f1_ridge_pre", "f1_ridge_post", *(f"r3_ridge_{v}_{s}" for v in BAG for s in ("pre", "post"))}
+INPROCESS = {"f1_ridge_pre", "f1_ridge_post",
+             *(f"{b}_{v}_{s}" for b in ("r3_ridge", "k2_ridge") for v in BAG for s in ("pre", "post"))}
 
 
 def _r2():
@@ -151,11 +156,12 @@ def _register():
     register("f1_ridge_pre", lambda: _ridge(None, False))
     register("f1_ridge_post", lambda: _ridge(None, True))
     register("f1_ridge", lambda: A2Post("f1_ridge_pre", "f1_ridge_post", RIDGE_START))
-    for v, kw in BAG.items():
-        register(f"r3_ridge_{v}_pre", lambda kw=kw: _ridge(SLOPE, False, dtype="float32", **kw))
-        register(f"r3_ridge_{v}_post", lambda kw=kw: _ridge(SLOPE, True, dtype="float32", **kw))
-        register(f"r3_ridge_{v}", lambda v=v: A2Post(f"r3_ridge_{v}_pre", f"r3_ridge_{v}_post", RIDGE_START))
-    register("r3_ridge", lambda: Ensemble([f"r3_ridge_{v}" for v in BAG]))
+    for b, k2 in (("r3_ridge", False), ("k2_ridge", True)):
+        for v, kw in BAG.items():
+            register(f"{b}_{v}_pre", lambda kw=kw, k2=k2: _ridge(SLOPE, False, dtype="float32", k2=k2, **kw))
+            register(f"{b}_{v}_post", lambda kw=kw, k2=k2: _ridge(SLOPE, True, dtype="float32", k2=k2, **kw))
+            register(f"{b}_{v}", lambda b=b, v=v: A2Post(f"{b}_{v}_pre", f"{b}_{v}_post", RIDGE_START))
+        register(b, lambda b=b: Ensemble([f"{b}_{v}" for v in BAG]))
     register("f1_mlp_post", _f1_day)
     register("f1_mlp", lambda: A2Post("day_mlp", "f1_mlp_post", MLP_START))
 
@@ -179,11 +185,12 @@ def members_frame(pool, end, ds) -> pd.DataFrame:
     return candidate_frame(pool, pd.period_range(MLP_START, end, freq="M"), ds)
 
 
-def issued(p: pd.Series, C: pd.DataFrame, ds, train=None) -> pd.Series:
+def issued(p: pd.Series, C: pd.DataFrame, ds, train=None, members=None) -> pd.Series:
     """The issued forecast from the blend history p and its members C (anchor, then special posts).  The posts read
-    the POST_MEMBERS columns of C only (the Kalman ridge is a blend member, not a post member)."""
+    the `members` columns of C only: POST_MEMBERS, or P4_POOL for the PREREG-4 and PREREG-5 references (the Kalman
+    ridge is a blend member, not a post member)."""
     from .posts import final_posts
-    return final_posts(p, C[POST_MEMBERS], ds.y_raw.where(ds.valid), train)
+    return final_posts(p, C[members or POST_MEMBERS], ds.y_raw.where(ds.valid), train)
 
 
 G4_REGS = ("sw", "hdd", "cdd")
@@ -207,11 +214,13 @@ def visible(idx) -> np.ndarray:
 
 # ------------------------------------------------------------------ backtest
 def ensure_base(end, ds, verbose=True):
-    """Compute the missing base month files one at a time in this process (one design per dataset)."""
+    """Compute the missing base month files one at a time in this process (one design per dataset), then the a2post
+    members built on them."""
     from .eval import PRED, month_preds
+    ridges = ["f1_ridge", *(f"{b}_{v}" for b in ("r3_ridge", "k2_ridge") for v in BAG)]
     need = [("gbm_reg", MLP_START, end), ("day_mlp", MLP_START, "2023-12"), ("f1_mlp_post", "2024-01", end)]
-    need += [(f"{b}_pre", RIDGE_START, "2023-12") for b in ["f1_ridge", *(f"r3_ridge_{v}" for v in BAG)]]
-    need += [(f"{b}_post", "2024-01", end) for b in ["f1_ridge", *(f"r3_ridge_{v}" for v in BAG)]]
+    need += [(f"{b}_pre", RIDGE_START, "2023-12") for b in ridges]
+    need += [(f"{b}_post", "2024-01", end) for b in ridges]
     need += [("ridge_v2", "2020-02", end), ("adapt_v2", "2020-04", end)]      # production blend, burn-in from 2020-04
     for n, a, b in need:
         todo = [m for m in pd.period_range(a, b, freq="M") if not (PRED / n / f"{m}.parquet").exists()]
@@ -220,6 +229,8 @@ def ensure_base(end, ds, verbose=True):
             month_preds(n, m, ds, allow_test=True)
         if verbose and todo:
             print(f"  [{n}] {len(todo)} months in {time.time() - t:.0f}s", flush=True)
+    for n in [*ridges, "f1_mlp"]:
+        fill_cache(n, end, ds, verbose=verbose)
 
 
 def check_causal(name, month, ds) -> float:
@@ -252,56 +263,47 @@ def backtest(end="2026-11", research=None):
     t0 = time.time()
     ds = load_dataset()
     ensure_base(end, ds)
-    for n in ["f1_ridge", *(f"r3_ridge_{v}" for v in BAG), "f1_mlp"]:
-        fill_cache(n, end, ds)
     print(f"members ready ({time.time() - t0:.0f}s)", flush=True)
-    for n, m in (("f1_ridge", "2024-03"), ("r3_ridge_alpha2", "2021-06"), ("f1_mlp", "2025-12")):
+    for n, m in (("f1_ridge", "2024-03"), ("r3_ridge_alpha2", "2021-06"), ("k2_ridge_alpha2", "2021-06"), ("f1_mlp", "2025-12")):
         print(f"  causality {n} {m}: long run vs history cut at the month, max |diff| {check_causal(n, m, ds):.2e} MW",
               flush=True)
-    mem = members_frame(sorted(set(POOL + F1_POOL)), end, ds)
-    p_r3, W, _ = history_blend(POOL, end, ds)
-    p_p4, _, _ = history_blend(P4_POOL, end, ds)
+    mem = members_frame(sorted(set(POOL + P5_POOL + F1_POOL)), end, ds)
+    p_k2, W, _ = history_blend(POOL, end, ds)
+    p_p5, _, _ = history_blend(P5_POOL, end, ds)
     p_f1, _, _ = history_blend(F1_POOL, end, ds)
     from .nested import nested_blend
     p_old, _, _ = nested_blend(OLD_POOL, SCORE_START, end, ds, verbose=False)     # as gridfc.eval --protocol nested
-    final = issued(p_r3, mem, ds)
-    final_rs = issued(p_r3, mem, ds, train=visible(p_r3.index))     # research rule: hidden weeks never history
-    p4 = issued(p_p4, mem, ds)
-    p4_rs = issued(p_p4, mem, ds, train=visible(p_p4.index))
+    final = issued(p_k2, mem, ds)
+    final_rs = issued(p_k2, mem, ds, train=visible(p_k2.index))     # research rule: hidden weeks never history
+    p5 = issued(p_p5, mem, ds, members=P4_POOL)
+    p5_rs = issued(p_p5, mem, ds, train=visible(p_p5.index), members=P4_POOL)
     print(f"mean blend weights {SCORE_START}..{end}: {W.mean().round(3).to_dict()}", flush=True)
-    S = {"final (posts on all weeks)": final, "final (research post rule)": final_rs, "blend before posts": p_r3,
-         "PREREG-4 final (posts on all weeks)": p4, "PREREG-4 final (research rule)": p4_rs, "F1 blend": p_f1,
+    S = {"final (posts on all weeks)": final, "final (research post rule)": final_rs, "blend before posts": p_k2,
+         "PREREG-5 final (posts on all weeks)": p5, "PREREG-5 final (research rule)": p5_rs, "F1 blend": p_f1,
          "production blend (zoo.POOL)": p_old}
     lines = []
     if research:
         R = _research(Path(research))
-        S.update({f"research {k}": R[k] for k in ("C1", "final2", "F1 blend") if k in R})
-        pairs = [("r3_kalman", "kalman member"), ("r3_ridge", "ridge bag"), ("f1_ridge", "F1 ridge"),
-                 ("f1_mlp", "F1 MLP"), ("gbm_reg", "gbm_reg")]
+        S.update({f"research {k}": R[k] for k in ("K2", "C1", "F1 blend") if k in R})
+        pairs = [("k2_kalman", "K2 kalman member"), ("k2_ridge", "K2 ridge bag"), ("r3_kalman", "kalman member"),
+                 ("r3_ridge", "ridge bag"), ("f1_ridge", "F1 ridge"), ("f1_mlp", "F1 MLP"), ("gbm_reg", "gbm_reg")]
         for k, r in pairs:
             if r in R:
                 lines.append((f"member {k}", f"research {r}", mem[k], R[r]))
-        if {"ridge bag", "F1 MLP", "gbm_reg"} <= set(R):
-            Cr = pd.DataFrame({"r3_ridge": R["ridge bag"], "f1_mlp": R["F1 MLP"], "gbm_reg": R["gbm_reg"]}).reindex(mem.index)
-            pr, _ = _frame_blend(Cr, ds, end)
-            fr = issued(pr, Cr, ds, train=visible(pr.index))
-            Ck = Cr.assign(r3_kalman=mem["r3_kalman"])
-            pk, _ = _frame_blend(Ck, ds, end)
-            fk = issued(pk, Ck, ds, train=visible(pk.index))
-            S["this code on research members"] = fk
-            S["same, PREREG-4 pool"] = fr
-            Cg = mem[POOL].assign(gbm_reg=R["gbm_reg"].reindex(mem.index))
-            pg, _ = _frame_blend(Cg, ds, end)
-            S["rebuild with research gbm_reg"] = issued(pg, Cg, ds, train=visible(pg.index))
-            lines += [("this code on research members", "research C1", fk, R.get("C1")),
-                      ("blend before posts", "same blend of the research members", p_r3, pk),
-                      ("rebuild with research gbm_reg", "research C1", S["rebuild with research gbm_reg"], R.get("C1")),
-                      ("same, PREREG-4 pool", "research final2", fr, R.get("final2"))]
-        lines += [("final (research post rule)", "research C1", final_rs, R.get("C1")),
-                  ("final (posts on all weeks)", "research C1", final, R.get("C1")),
-                  ("PREREG-4 final (research rule)", "research final2", p4_rs, R.get("final2")),
+        if {"F1 MLP", "gbm_reg"} <= set(R):
+            # the ridges and the Kalman member of this code, blended with the research MLP and GBM: the production
+            # cache holds a different GBM (PREREG-4), which PREREG-6 does not touch
+            Cr = mem.assign(f1_mlp=R["F1 MLP"].reindex(mem.index), gbm_reg=R["gbm_reg"].reindex(mem.index))
+            for name, pool, posts in (("K2", POOL, POST_MEMBERS), ("C1", P5_POOL, P4_POOL)):
+                q, _ = _frame_blend(Cr[pool], ds, end)
+                k = f"{name} path, research MLP + GBM"
+                S[k] = issued(q, Cr, ds, train=visible(q.index), members=posts)
+                lines.append((k, f"research {name}", S[k], R.get(name)))
+        lines += [("final (research post rule)", "research K2", final_rs, R.get("K2")),
+                  ("final (posts on all weeks)", "research K2", final, R.get("K2")),
+                  ("PREREG-5 final (research rule)", "research C1", p5_rs, R.get("C1")),
                   ("F1 blend", "research F1 blend", p_f1, R.get("F1 blend"))]
-    idx = p_r3.index[p_r3.index >= pd.Timestamp(SCORE_START, tz=regime.TZ)]
+    idx = p_k2.index[p_k2.index >= pd.Timestamp(SCORE_START, tz=regime.TZ)]
     y = ds.y_raw.where(ds.valid).reindex(idx)
     common = y.notna() & pd.concat([s.reindex(idx) for s in S.values()], axis=1).notna().all(axis=1)
     y = y[common]
@@ -321,12 +323,15 @@ def backtest(end="2026-11", research=None):
 
 
 def _research(sw: Path) -> dict:
-    """Series of the research checkout (read-only, never copied): the PREREG-5 final blend (C1) and its Kalman member,
-    the final2 blend of PREREG-4, ridge bag, F1 members / blend."""
+    """Series of the research checkout (read-only, never copied): the PREREG-6 final blend (K2) and its two refitted
+    members, the PREREG-5 blend (C1) and its Kalman member, the PREREG-4 ridge bag, F1 members / blend."""
     out = {}
-    f = {"C1": sw / "r3_kalman" / "cache" / "r3_kalman_preds.parquet",
+    k2 = sw / "r3_d_people" / "cache"
+    f = {"K2": k2 / "r3_d_people_preds.parquet", "K2 kalman member": k2 / "kf_ret_day_mun.parquet",
+         "K2 ridge bag": k2 / "bag_ret_day_mun.parquet",
+         "C1": sw / "r3_kalman" / "cache" / "r3_kalman_preds.parquet",
          "kalman member": sw / "r3_kalman" / "cache" / "kf_K1_diff_bal_2019_2026.parquet",
-         "final2": sw / "r3_merge2" / "cache" / "final2_blend.parquet", "ridge bag": sw / "r3_merge2" / "cache" / "final2_ridge_bag.parquet",
+         "ridge bag": sw / "r3_merge2" / "cache" / "final2_ridge_bag.parquet",
          "F1 blend": sw / "f1" / "cache" / "f1_blend.parquet"}
     for k, p in f.items():
         if p.exists():
