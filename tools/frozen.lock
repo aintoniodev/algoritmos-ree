@@ -1,8 +1,8 @@
 {
   "experiments": {
     "day-ahead": {
-      "prereg": "PREREG-5.md",
-      "start": "2026-12-23"
+      "prereg": "PREREG-6.md",
+      "start": "2026-12-24"
     },
     "intraday-core": {
       "prereg": "PREREG-intraday.md",
@@ -22,6 +22,7 @@
     "PREREG-3.md": "bc72ca6c94e687a9f5aa65f4a0e9027d001ce366f1caa9ba356cb6c90c536780",
     "PREREG-4.md": "791d94ed306f8939f2c689b8dd9f1bfe02b27e82e4ee72a09e2f395355ed048e",
     "PREREG-5.md": "054095666184fff21501fed683947f1f8dac7679a9092619c3584515ee42ef4d",
+    "PREREG-6.md": "362d32e6d1162393ae24359573f41fc55c607f33f5322dfc7f000465dcbeb5d2",
     "PREREG-intraday-rich.md": "58dc9c55850c2ac31baaed9460337571c7b8e4ca099577715a22033c6ae9210f",
     "PREREG-intraday.md": "611d86da99959ac0dc90a7dcf444088cbab738fb167bc750498d2943f8921c47",
     "PREREG-precio-v2.md": "549416e9d2343806d94415cf565bebd3c2553b73419c71912d7a4fd76b271b1f",
@@ -39,16 +40,19 @@
     "gridfc/esios.py": "f669269d2017c11f09ff00da392ce07e0beb6fb4e354810ecc36b5f9a809b284",
     "gridfc/eval.py": "e24332d6d9736fc0319a3876a6eb3a219969e81bc677ae1af12bd0cc11a0d29a",
     "gridfc/features.py": "1289c5f8370f34833b2f4f383675ff842bbe013cfcd152129843271dd90542ad",
-    "gridfc/kalman.py": "099332da96a6659a0c3650015d8ed42fe362663b54b315513ec8a85d186b8284",
+    "gridfc/k2.py": "1faaf899b0ebb72d87091709006a75297d49d090a3721342bfcbbc0d1caed04e",
+    "gridfc/kalman.py": "0b4f1aa5f994c848da2f3546f580367427ccdfaf599939c652d4e2e04a29e54e",
     "gridfc/linear.py": "de523fa311cf0d31f0837ba6b9dcd2154f5611a987460b9e7ef9ab2520cab421",
-    "gridfc/live.py": "2122bdf02d5cf09098511a2d21468b0b7f16b05a94262b1f63c35ba0041a2b76",
+    "gridfc/live.py": "2ab2e92d044a2c0967f0f7fb8fe6739b6c783908b934c3ce1a9563239ec5c39b",
     "gridfc/models.py": "4b1e45dcd81d025b4aad019e78560f1874d1172b539c03b9eb9018fc16e51c84",
+    "gridfc/municipal_holidays.csv": "66086f356dd2554b50537ae91d2ac261bc0a3a510c1d61cb32a53e173333bc35",
     "gridfc/nested.py": "3604e099a03bdfa51a117f183b380a6b3e1ad034df99d741a55904591de32307",
     "gridfc/posts.py": "f960f41f936e099ed0feab26e9aed94cf9c803546dc98fe8fe8e5b9e3badd029",
+    "gridfc/provinces.csv": "16755cf6f9e3680152105329d9c76df420a6b28d7639ab0edbf17f44bbb652a8",
     "gridfc/regime.py": "4ad5b4b3d607bd349e0f80ef7a87a48144e69931c255da6170a7c0872f175687",
-    "gridfc/regridge.py": "756e7ae4d80b1d75ca6459151235ae08a81a63ac24b9c42462d175b763ba630b",
+    "gridfc/regridge.py": "81a2721ebd91390149b49c0256a6d8564ea10266cbb86251c73330508eb5392b",
     "gridfc/report.py": "5e63ad55fd93c520dfaf785b30682bae798177e034d33364157e719aee804719",
-    "gridfc/stack.py": "d009d230706977e6d7d4449d44d84898efd9e86f59db663fc993e06f6480e951",
+    "gridfc/stack.py": "360e6410e18be356979ae1bcc52aee9b64e75592b09479b126e7e997eaa02c2d",
     "gridfc/stats.py": "df7443dab6e7bd083fe67e827f3eb842d82d87167dc0289b949432bb5b1ae9b8",
     "gridfc/wxcheck.py": "df7c3de20c0f00ed0480a020f8e617c98b77085aeda6b3a1da3070088c240727",
     "gridfc/zoo.py": "53a3103d4d7149760a0c89fcdf5e013f30e7908274f65094047df6cfd0e9bb9e",
@@ -65,7 +69,7 @@
     "uv.lock": "35bbfe904895e17d2da81074add50cb9f7e0941a279e508312903b9d438e2331"
   },
   "masked": {
-    "gridfc/live.py": "e074183117a11f72c189eba36291cad6303b2489ff4bf03a46dda311cd55b08c",
+    "gridfc/live.py": "5798fc6cbd2b32c4e4d035af7c17de88cc34f294ebdda3665e571c5916f020d1",
     "gridfc_intraday/live.py": "e5731e886187a20ea4c03884192a5b479f202e1e0f6de89a9fdb63b479e05263",
     "gridfc_intraday/live_r3.py": "48ceb7e9cb63baf52645693a02ee3769b9214cc0b14ce6b57198666fdc5f4349"
   },
