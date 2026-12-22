@@ -10,6 +10,7 @@ Design (one per dataset, slope and fill; built once and shared by every month an
      (5 small-city HDD/CDD and temperatures, multi-day heat/cold memory);
   4. filled=True (forecast days >= 2024-01-01): the rebase term of the history and the solar/cloud columns of the
      rows before 2024-01-01 come from the obs-filled frame (training history only).
+  5. k2=True (PREREG-6): the seven calendar columns of gridfc.k2 appended last to the packed design.
 Fit (train end = first day of the month - 2): standardised columns clipped to +-8, the radiation block split by
 regime (old-regime copies x 0.2, new-regime copies x 0.3), the 10 days after the change dropped, recency
 half-life `hl` days, ridge `alpha`; nocovid drops 2020-03-10..06-30.  Target y / ref; forecast * ref - term.
@@ -158,18 +159,34 @@ def pack(X: pd.DataFrame, Z: pd.DataFrame, dtype="float64") -> dict:
                 old_zero=[i for i in solar if cols[i] in ("dsw_obs_m2", "dsw_obs_m7")], index=X.index)
 
 
+def appended(P: dict, E: pd.DataFrame) -> dict:
+    """The packed design P with the columns of E (same index) after its own; nothing else changes."""
+    clash = set(P["cols"]) & set(E.columns)
+    assert not clash and E.index.equals(P["index"]), f"columns {clash} already in the design, or another index"
+    M = np.empty((len(E), P["M"].shape[1] + E.shape[1]), dtype=P["M"].dtype)
+    M[:, :P["M"].shape[1]] = P["M"]
+    M[:, P["M"].shape[1]:] = E.to_numpy()
+    return {**P, "M": M, "cols": [*P["cols"], *E.columns]}
+
+
 _DESIGNS: dict = {}
 
 
-def packed(ds, slope=None, filled=False, dtype="float64"):
+def packed(ds, slope=None, filled=False, dtype="float64", k2=False):
     """(packed design, term) of ds, built once per live dataset object."""
     for k in [k for k, v in _DESIGNS.items() if v[0]() is None]:
         del _DESIGNS[k]
-    k = (id(ds), slope, filled, dtype)
+    k = (id(ds), slope, filled, dtype, k2)
     hit = _DESIGNS.get(k)
     if hit is None or hit[0]() is not ds:
-        X2, Z2, term = design(ds, slope, filled)
-        hit = _DESIGNS[k] = (weakref.ref(ds), pack(X2, Z2, dtype), term)
+        if k2:
+            from .k2 import columns
+            P, term = packed(ds, slope, filled, dtype)
+            P = appended(P, columns(P["index"]))
+        else:
+            X2, Z2, term = design(ds, slope, filled)
+            P = pack(X2, Z2, dtype)
+        hit = _DESIGNS[k] = (weakref.ref(ds), P, term)
     return hit[1], hit[2]
 
 
@@ -247,17 +264,18 @@ def predict_ridge(coef, P, days) -> pd.Series:
 
 class RegimeRidge(Model):
     """slope: None = F1 rebase term, else trend term with that slope.  filled: obs-filled design (for forecast days
-    >= 2024-01-01).  dtype float32 = the fast clone used for the trend-term bag."""
+    >= 2024-01-01).  dtype float32 = the fast clone used for the trend-term bag.  k2: with the columns of gridfc.k2."""
 
-    def __init__(self, slope=None, filled=False, alpha=3.0, hl=730.0, nocovid=False, dtype="float64"):
+    def __init__(self, slope=None, filled=False, alpha=3.0, hl=730.0, nocovid=False, dtype="float64", k2=False):
         self.slope, self.filled, self.alpha, self.hl, self.nocovid, self.dtype = slope, filled, alpha, hl, nocovid, dtype
+        self.k2 = k2
 
     def fit(self, ds, train_end):
-        P, _ = packed(ds, self.slope, self.filled, self.dtype)
+        P, _ = packed(ds, self.slope, self.filled, self.dtype, self.k2)
         self.coef = fit_ridge(P, train_end, self.alpha, self.hl, self.nocovid)
         return self
 
     def predict(self, ds, days):
-        P, term = packed(ds, self.slope, self.filled, self.dtype)
+        P, term = packed(ds, self.slope, self.filled, self.dtype, self.k2)
         p = predict_ridge(self.coef, P, days)
         return p - term.reindex(p.index).fillna(0.0)

@@ -236,12 +236,14 @@ def test_live_matches_the_backtest_forecast_of_the_same_day(offline, ds, clean_i
     # the stack refits its members on the cut dataset: float noise of ~0.02 MW, not a different forecast
     assert np.allclose(out["r3_blend_mw"].values, h.reindex(out.index).values, rtol=0, atol=0.05)
     assert np.allclose(out["gridfc_mw"].values, final.reindex(out.index).values, rtol=0, atol=0.05)
-    # PREREG-5: the Kalman member is walked again on the cut dataset; the PREREG-4 forecast is kept alongside
-    C = stack.members_frame(stack.POOL, "2026-11", ds)
-    assert np.allclose(out["r3_kalman_mw"].values, C["r3_kalman"].reindex(out.index).values, rtol=0, atol=0.05)
-    h4, _, _ = stack.history_blend(stack.P4_POOL, "2026-11", ds)
-    p4 = stack.issued(h4, C, ds)
-    assert np.allclose(out["prereg4_mw"].values, p4.reindex(out.index).values, rtol=0, atol=0.05)
+    # the Kalman members are walked again on the cut dataset; the PREREG-5 and PREREG-4 forecasts are kept alongside
+    C = stack.members_frame(sorted(set(stack.POOL + stack.P5_POOL)), "2026-11", ds)
+    for k in ("k2_kalman", "r3_kalman"):
+        assert np.allclose(out[f"{k}_mw"].values, C[k].reindex(out.index).values, rtol=0, atol=0.05)
+    for name, pool in (("prereg5_mw", stack.P5_POOL), ("prereg4_mw", stack.P4_POOL)):
+        q, _, _ = stack.history_blend(pool, "2026-11", ds)
+        ref = stack.issued(q, C, ds, members=stack.P4_POOL)
+        assert np.allclose(out[name].values, ref.reindex(out.index).values, rtol=0, atol=0.05)
     rv = pd.concat(
         [ev.month_preds("ridge_v2", m, ds, allow_test=True) for m in pd.period_range("2026-07", "2026-11", freq="M")]
     )

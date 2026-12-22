@@ -1,4 +1,5 @@
-"""Kalman-filtered ridge: the fourth member of the PREREG-5 day-ahead stack (gridfc.stack, `r3_kalman`).
+"""Kalman-filtered ridge: the fourth member of the day-ahead stack since PREREG-5 (gridfc.stack).  `r3_kalman` is the
+PREREG-5 member; `k2_kalman` (PREREG-6) is the same filter with the seven calendar columns of gridfc.k2 in the design.
 
 The per-hour ridge of gridfc.regridge (trend rebase term of slope 0.08, the same packed design as the r3_ridge bag:
 unfilled for days < 2024-01-01, obs-filled from then on) with its coefficients as the state of a Kalman filter that
@@ -152,17 +153,17 @@ def walk(P, term, start, end=None, alpha=3.0, q_other=4e-10, q_int=5e-9, q_sol=5
 _WALKS: dict = {}
 
 
-def walked(ds, post: bool) -> pd.Series:
+def walked(ds, post: bool, k2: bool = False) -> pd.Series:
     """The walk of one segment on the whole dataset, once per dataset object.  A day's forecast reads nothing after
     D-2 (targets) and its own inputs, so every month of it equals the walk stopped at that month."""
     from .regridge import packed
 
     for k in [k for k, v in _WALKS.items() if v[0]() is None]:
         del _WALKS[k]
-    key = (id(ds), post)
+    key = (id(ds), post, k2)
     hit = _WALKS.get(key)
     if hit is None or hit[0]() is not ds:
-        P, term = packed(ds, SLOPE, post, "float32")
+        P, term = packed(ds, SLOPE, post, "float32", k2)
         s = walk(P, term, POST_START, **PARAMS) if post else walk(P, term, PRE_START, end="2023-12-31", **PARAMS)
         hit = _WALKS[key] = (weakref.ref(ds), s)
     return hit[1]
@@ -173,15 +174,19 @@ class KalmanRidge(Model):
 
     start = pd.Period(PRE_START, "M")
 
+    def __init__(self, k2=False):
+        self.k2 = k2
+
     def base_for(self, month):
         return []
 
     def predict_month(self, ds, month, allow_test):
         if month < self.start:
             return pd.Series(dtype=float)
-        s = walked(ds, month >= CUT_MONTH)
+        s = walked(ds, month >= CUT_MONTH, self.k2)
         loc = s.index.tz_convert(regime.TZ)
         return s[(loc.year == month.year) & (loc.month == month.month)]
 
 
 register("r3_kalman", KalmanRidge)
+register("k2_kalman", lambda: KalmanRidge(k2=True))
