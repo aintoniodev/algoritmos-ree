@@ -125,6 +125,24 @@ def walk(X: np.ndarray, y: np.ndarray, k: int, hl: float, alpha: float, every: i
     return np.maximum(out, 0)
 
 
+def blend_mse(P: dict[str, np.ndarray], Y: np.ndarray, k: int, hl: float = 60.0) -> np.ndarray:
+    """The weights of the 15.72 version: 1 / each member's recent mean squared error at lead k."""
+    n = len(Y) - 8
+    S = np.stack(list(P.values()))
+    E = np.nanmean((S - Y[np.arange(n) + k][None]) ** 2, 2)
+    W, num, den = np.zeros((len(S), n)), np.zeros(len(S)), np.zeros(len(S))
+    for i in range(n):
+        num, den = num * 0.5 ** (1 / hl), den * 0.5 ** (1 / hl)
+        j = i - LAST_KNOWN - k
+        if j >= 0:
+            f = np.isfinite(E[:, j])
+            num, den = num + np.where(f, E[:, j], 0), den + f
+        W[:, i] = np.where(den > 10, den / np.maximum(num, 1e-9), 0)
+    w = W[:, :, None] * np.isfinite(S)
+    t = w.sum(0)
+    return np.where(t > 0, (np.nan_to_num(S) * w).sum(0) / np.where(t > 0, t, 1), np.nan)
+
+
 def blend(P: dict[str, np.ndarray], Y: np.ndarray, k: int, hl: float = 90.0, shrink: float = 0.1) -> np.ndarray:
     """Minimum-variance average of the members available for each issue (Bates and Granger): weights from the recent
     covariance of their hourly errors at lead k, shrunk towards its diagonal, never negative."""

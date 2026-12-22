@@ -46,7 +46,7 @@ if __name__ == "__main__":
     sets = {"v3": C, "+viento": C + N["wind"], "+viento+sol": C + N["wind"] + N["solar"],
             "+viento+sol+demanda": C + sum(N.values(), [])}  # fmt: skip
     d, y = wk.table(t)
-    I = [t.pos(o) for o in lab.DEV]
+    rows = [t.pos(o) for o in lab.DEV]
     base = [c for c in d if c.startswith(v3.WEEK_COLS)]
     for c in sum(N.values(), []):
         d[c] = np.nanmean(t[c], (1, 2))
