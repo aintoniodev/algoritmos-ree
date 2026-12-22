@@ -365,8 +365,9 @@ def test_without_1775_only_midree_changes(night):
     np.testing.assert_allclose(out["midree"], 0.8 * out["mid"] + 0.2 * out["kf"])
 
 
-def test_without_24h_weather_the_48h_forecast_stays(night):
+def test_without_24h_weather_the_48h_forecast_stays(night, tmp_path, monkeypatch):
     w, pack, base = night
+    w.install(monkeypatch, tmp_path)
     ds = weather.apply(pack["ds"], pd.DataFrame(index=pack["ds"].index), w.extra)
     assert set(weather.coverage(pd.DataFrame(index=w.w24.index), w.target).values()) == {0.0}
     late = ds.weather.loc[cut.late(ds.index)]
