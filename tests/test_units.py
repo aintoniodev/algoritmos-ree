@@ -15,7 +15,13 @@ import pytest
 from tools.ops import live_run
 
 REPO = Path(__file__).resolve().parent.parent
-INSTALLERS = ("install-cron.sh", "install-intraday.sh", "install-intraday-rich.sh", "install-intraday-r3.sh")
+INSTALLERS = (
+    "install-cron.sh",
+    "install-intraday.sh",
+    "install-intraday-rich.sh",
+    "install-intraday-r3.sh",
+    "install-midnight.sh",
+)
 SYSTEM_DIRS = {"/usr/local/bin", "/usr/bin", "/bin"}
 EXPECTED = {
     "gridfc-live.service",
@@ -32,6 +38,10 @@ EXPECTED = {
     "gridfc-intraday-r3.timer",
     "gridfc-intraday-r3-prepare.service",
     "gridfc-intraday-r3-prepare.timer",
+    "gridfc-midnight.service",
+    "gridfc-midnight.timer",
+    "gridfc-midnight-prepare.service",
+    "gridfc-midnight-prepare.timer",
     "gridfc-alert@.service",
     "gridfc-live.crontab",
 }
@@ -104,6 +114,21 @@ def test_rendered_units_keep_the_invariants(tmp_path: Path) -> None:
     assert "tools.ops.live_run" in cron and "tools/ops/alert.py" in cron and str(bogus) not in cron
     alert = _keys(out / "gridfc-alert@.service")["ExecStart"][0]
     assert alert.split()[0] in {f"{d}/python3" for d in SYSTEM_DIRS}, "the alert runs with the system python3"
+
+
+def test_midnight_units_yield_to_the_other_2350_jobs(tmp_path: Path) -> None:
+    out, _, _ = _render(tmp_path)
+    issue, prepare = _keys(out / "gridfc-midnight.service"), _keys(out / "gridfc-midnight-prepare.service")
+    for k in (issue, prepare):
+        assert k["Nice"] == ["19"] and k["IOSchedulingClass"] == ["idle"]
+        assert any("OMP_NUM_THREADS=2" in e for e in k["Environment"])
+    locks = {k["ExecStart"][0].split()[2] for k in (issue, prepare)}
+    others = {_keys(p)["ExecStart"][0].split()[2] for p in out.glob("*.service") if "midnight" not in p.name}
+    assert len(locks) == 2 and not locks & others, "a late preparation or another job must not block the issue"
+    assert issue["ExecStart"][0].endswith("-m gridfc_midnight.live")
+    assert prepare["ExecStart"][0].endswith("-m gridfc_midnight.live --prepare")
+    assert _keys(out / "gridfc-midnight.timer")["OnCalendar"] == ["*-*-* 23:50:00 Europe/Madrid"]
+    assert _keys(out / "gridfc-midnight-prepare.timer")["OnCalendar"] == ["*-*-* 23:20:00 Europe/Madrid"]
 
 
 def test_unit_path_prefers_tool_dirs_that_survive_upgrades(tmp_path: Path) -> None:

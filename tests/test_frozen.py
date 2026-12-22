@@ -23,6 +23,7 @@ INTRADAY_LIVE_PY = (
     'RICH_START = pd.Timestamp("2026-12-22 00:00", tz=TZ)  # first issue\n'
     "                                                     # whose lags are live\n"
 )
+MIDNIGHT_LIVE_PY = 'MIDNIGHT_BRANCH = "live/midnight"\nMIDNIGHT_START = "2027-01-01"\n'
 R3_START = 'R3_START = pd.Timestamp("2027-01-11 00:00", tz=TZ)  # PREREG-4\n'
 
 TREE = {
@@ -265,6 +266,34 @@ def test_r3_code_change_restarts_only_r3(tree: Path) -> None:
     assert lock.experiments[frozen.RICH]["prereg"] == "PREREG-intraday-rich.md"
 
 
+def _add_midnight(root: Path) -> None:
+    (root / "gridfc_midnight").mkdir()
+    (root / "gridfc_midnight" / "live.py").write_text(MIDNIGHT_LIVE_PY)
+    (root / "gridfc_midnight" / "cut.py").write_text('LAST_SAMPLE = "23:35"\n')
+
+
+def test_midnight_code_restarts_only_the_midnight_count(tree: Path) -> None:
+    before = frozen.load_lock(tree).experiments
+    _add_midnight(tree)
+    frozen.update(tree, new_prereg(tree), now=NOW)
+    assert frozen.verify(tree) == []
+    flip_byte(tree, "gridfc_midnight/cut.py")
+    with pytest.raises(frozen.Refusal, match="midnight changed"):
+        frozen.update(tree, new_prereg(tree, "PREREG-5.md"), now=NOW)
+    edit(tree, "gridfc_midnight/live.py", "2027-01-01", "2027-02-01")
+    frozen.update(tree, "PREREG-5.md", now=NOW)
+    after = frozen.load_lock(tree).experiments
+    assert after[frozen.MIDNIGHT] == {"prereg": "PREREG-5.md", "start": "2027-02-01"}
+    assert {k: v for k, v in after.items() if k != frozen.MIDNIGHT} == before
+
+
+def test_midnight_goes_on_when_the_packages_it_imports_change() -> None:
+    assert frozen.experiments_of("gridfc_midnight/kalman.py") == {frozen.MIDNIGHT}
+    for path in ("gridfc/kalman.py", "gridfc_intraday/r3.py", "esios_scale.csv", "intraday_rich.json"):
+        assert frozen.MIDNIGHT not in frozen.experiments_of(path)
+    assert frozen.MIDNIGHT in frozen.experiments_of("uv.lock")
+
+
 def test_update_refuses_a_second_unlocked_prereg(tree: Path) -> None:
     new_prereg(tree, "PREREG-5.md")
     with pytest.raises(frozen.Refusal, match="PREREG-5.md"):
@@ -302,6 +331,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         if rel.endswith(("live.py", "live_r3.py")):
             (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / rel).write_text(text)
+    _add_midnight(tmp_path)
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-q", "-m", "issue")
     return tmp_path
@@ -347,7 +377,7 @@ def test_append_only_working_tree_changes_fail(repo: Path) -> None:
 
 
 def test_branch_found_locally(repo: Path) -> None:
-    for name in ("live/intraday", "live/intraday-rich", "live/intraday-r3"):
+    for name in ("live/intraday", "live/intraday-rich", "live/intraday-r3", "live/midnight"):
         git(repo, "branch", name)
     assert frozen.branches(repo).status == "ok"
 
@@ -356,6 +386,7 @@ def test_branch_missing_fails_when_remote_refs_exist(repo: Path) -> None:
     git(repo, "update-ref", "refs/remotes/origin/live/intraday", "HEAD")
     git(repo, "update-ref", "refs/remotes/origin/live/intraday-rich", "HEAD")
     git(repo, "update-ref", "refs/remotes/origin/live/intraday-r3", "HEAD")
+    git(repo, "update-ref", "refs/remotes/origin/live/midnight", "HEAD")
     edit(repo, "gridfc/live.py", '"main"', '"feat/grid-forecast"')
     res = frozen.branches(repo)
     assert res.status == "fail" and any("feat/grid-forecast" in line for line in res.lines)
