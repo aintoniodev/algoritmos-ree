@@ -13,7 +13,8 @@ blend weights on earlier months, and the posts on targets of days <= D-2.  The d
 
 Every run also stores, hour by hour for D, the extra series the intraday models read (live/series/D.csv, same
 commit, never rewritten): the PREREG-3 blend, the F1 blend and its three members, the blend before the posts, gridfc.stack.g4,
-the Kalman member and the PREREG-4 forecast (its three-member blend with the same posts) as it would have been issued.
+the Kalman members and the PREREG-5 and PREREG-4 forecasts (their blends with the same posts) as they would have been
+issued.
 
 Every run also stores the weather forecast it downloaded (live/weather/D.csv).  `--score` downloads the archived
 forecast for the same dates later and compares the two: if they differ, the backtest weather is not the weather
@@ -42,7 +43,7 @@ LIVE = ROOT / "live"
 BRANCH = "main"
 BASELINE = "openstef_xgboost_2016"
 MIN_DAYS = 30                 # PREREG.md: nothing is declared before 30 scored prospective days
-COUNT_FROM = "2026-12-23"     # PREREG-5.md: first target day issued with the Kalman member; earlier days apart
+COUNT_FROM = "2026-12-24"     # PREREG-6.md: first counted target day with the K2 columns; earlier days apart
 TARGET_MAE = 240.0
 WX_TOL = 1e-6                 # live weather must equal the archive (same model run), up to float formatting
 WX_SETTLE_DAYS = 4            # compare a snapshot with the archive once the archive month is at least this old
@@ -66,6 +67,7 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
     from .zoo import POOL as OLD_POOL
     E = emission_time(target)
     cut = min(asof, E)
+    warn_missing_lists(target)
     ds = load_dataset(end=target, asof=cut)          # audited: raises LeakError on anything newer than `cut`
     M = pd.Period(target, "M")
     ev.LIVE_MONTH = M
@@ -74,7 +76,7 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
         ev.prefit_live(fitted + ([BASELINE] if with_baseline else []), M, ds)
         rows = ds.index[(ds.date == target).values]
         p, W, L = stack.history_blend(stack.POOL, str(M), ds)
-        C = stack.members_frame(stack.POOL, str(M), ds)
+        C = stack.members_frame(sorted(set(stack.POOL + stack.P5_POOL)), str(M), ds)
         out = pd.DataFrame({"gridfc_mw": stack.issued(p, C, ds).reindex(rows)})
         if with_baseline:
             out["openstef_mw"] = ev.month_preds(BASELINE, M, ds, allow_test=True, days=[target]).reindex(out.index)
@@ -83,8 +85,10 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
         F1 = stack.members_frame(stack.F1_POOL, str(M), ds)
         out["r3_blend_mw"] = p.reindex(rows)
         out["r3_kalman_mw"] = C["r3_kalman"].reindex(rows)
-        p4, _, _ = stack.history_blend(stack.P4_POOL, str(M), ds)
-        out["prereg4_mw"] = stack.issued(p4, C, ds).reindex(rows)
+        out["k2_kalman_mw"] = C["k2_kalman"].reindex(rows)
+        for name, pool in (("prereg5_mw", stack.P5_POOL), ("prereg4_mw", stack.P4_POOL)):
+            q, _, _ = stack.history_blend(pool, str(M), ds)
+            out[name] = stack.issued(q, C, ds, members=stack.P4_POOL).reindex(rows)
         out["old_blend_mw"] = old.reindex(rows)
         out["f1_blend_mw"] = f1.reindex(rows)
         for k in stack.F1_POOL:
@@ -106,6 +110,18 @@ def issue(target: dt.date, asof: pd.Timestamp, with_baseline=True):
     return out, wx, meta
 
 
+def warn_missing_lists(target: dt.date) -> list:
+    """Regions without a list of municipal holidays for the target's year: gridfc.k2 gives them share 0 and the
+    forecast is issued all the same; the live log says so."""
+    from .k2 import missing_lists
+    missing = missing_lists(target.year)
+    if missing:
+        print(f"WARNING: no {target.year} municipal-holiday list for {', '.join(missing)}: their local holidays count as "
+              "ordinary days in this forecast (gridfc/municipal_holidays.csv, tools/municipal_holidays.py)",
+              file=sys.stderr, flush=True)
+    return missing
+
+
 def weather_snapshot(ds, target) -> pd.DataFrame:
     """The weather inputs of the forecast for `target` as downloaded now: 48 h-lead forecast for the hours of
     `target`, and the latest-run series of the two days before the issue day (what the lag features read)."""
@@ -123,7 +139,9 @@ SERIES = {"r3_blend_mw": "nested blend of gridfc.stack.POOL before the posts",
           "f1_ridge_mw": "F1 ridge member after a2post", "f1_mlp_mw": "F1 MLP member after a2post",
           "f1_gbm_reg_mw": "gbm_reg member (raw)",
           "g4_mw": "gridfc.stack.g4: regression adapter (radiation, HDD, CDD) on ridge_v2",
-          "r3_kalman_mw": "Kalman ridge member (gridfc.kalman, raw), from PREREG-5",
+          "r3_kalman_mw": "Kalman ridge member of PREREG-5 (gridfc.kalman, raw)",
+          "k2_kalman_mw": "Kalman ridge member with the calendar columns of gridfc.k2 (in the issued blend), from PREREG-6",
+          "prereg5_mw": "PREREG-5 forecast: nested blend of gridfc.stack.P5_POOL with the same posts, from PREREG-6",
           "prereg4_mw": "PREREG-4 forecast: nested blend of gridfc.stack.P4_POOL with the same posts, from PREREG-5"}
 
 

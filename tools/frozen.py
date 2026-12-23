@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCK = "tools/frozen.lock"
 LOCK_VERSION = 1
 TZ = ZoneInfo("Europe/Madrid")
-CODE_DIRS = ("gridfc", "gridfc_intraday")
+CODE_DIRS = ("gridfc", "gridfc_intraday", "gridfc_midnight")
 DATA_FILES = ("esios_scale.csv", "intraday_coef.json", "intraday_rich.json", "uv.lock")
 PREREG_GLOB = "PREREG*.md"
 
@@ -47,18 +47,22 @@ class Experiment:
 
 
 DAY_AHEAD, CORE, RICH, R3 = "day-ahead", "intraday-core", "intraday-rich", "intraday-r3"
+MIDNIGHT = "midnight"
 EXPERIMENTS: tuple[Experiment, ...] = (
     # COUNT_FROM is a target day; its forecast is issued the day before at 09:50 (PREREG.md).
     Experiment(DAY_AHEAD, "gridfc/live.py", "COUNT_FROM", timedelta(hours=-14, minutes=-10)),
     Experiment(CORE, "gridfc_intraday/live.py", "START", timedelta(0)),
     Experiment(RICH, "gridfc_intraday/live.py", "RICH_START", timedelta(0)),
     Experiment(R3, "gridfc_intraday/live_r3.py", "R3_START", timedelta(0)),
+    # MIDNIGHT_START is a target day; its forecast is issued at 23:50 of the day before (PREREG-medianoche.md).
+    Experiment(MIDNIGHT, "gridfc_midnight/live.py", "MIDNIGHT_START", timedelta(minutes=-10)),
 )
 BRANCH_CONSTANTS: tuple[tuple[str, str], ...] = (
     ("gridfc/live.py", "BRANCH"),
     ("gridfc_intraday/live.py", "BRANCH"),
     ("gridfc_intraday/live.py", "RICH_BRANCH"),
     ("gridfc_intraday/live_r3.py", "R3_BRANCH"),
+    ("gridfc_midnight/live.py", "MIDNIGHT_BRANCH"),
 )
 # Which preregistration authorizes the state at HEAD b962439, used only by `init`.
 BOOTSTRAP = {DAY_AHEAD: "PREREG-3.md", CORE: "PREREG-intraday.md", RICH: "PREREG-intraday-rich.md"}
@@ -100,11 +104,15 @@ def is_prereg(path: str) -> bool:
 
 def experiments_of(path: str) -> frozenset[str]:
     """Experiments whose forecasts or scoring a frozen path can change.  gridfc_intraday imports gridfc, but
-    gridfc/ is the day-ahead's: PREREG-3.md changed gridfc/ and declared that the intraday counts go on."""
+    gridfc/ is the day-ahead's: PREREG-3.md changed gridfc/ and declared that the intraday counts go on.  The midnight
+    forecast imports both and is treated the same way: PREREG-medianoche.md says what a preregistration that changes
+    them owes it (measure the effect; restart MIDNIGHT_START too if the midnight forecast itself moves)."""
     if is_prereg(path):
         return frozenset()
     if path == "uv.lock":
-        return frozenset({DAY_AHEAD, CORE, RICH, R3})
+        return frozenset({DAY_AHEAD, CORE, RICH, R3, MIDNIGHT})
+    if path.startswith("gridfc_midnight/"):
+        return frozenset({MIDNIGHT})
     if path.startswith("gridfc/") or path == "esios_scale.csv":
         return frozenset({DAY_AHEAD})
     if path == "intraday_coef.json":
