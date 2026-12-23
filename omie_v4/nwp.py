@@ -31,12 +31,9 @@ LAT = ",".join(str(s[2]) for s in od.ENERGY_SITES)
 LON = ",".join(str(s[3]) for s in od.ENERGY_SITES)
 
 
-def month(model: str, first: dt.date, last: dt.date, hub: bool = False) -> pd.DataFrame:
+def download(model: str, first: dt.date, last: dt.date, hub: bool = False) -> pd.DataFrame:
     """Columns ``var|lead|site``, UTC hours."""
     variables = (HUB[model],) if hub else MODELS[model]
-    f = DATA / (model + "_hub" * hub) / f"{first:%Y-%m}.parquet"
-    if f.exists():
-        return pd.read_parquet(f)
     names = [f"{v}_previous_day{k + 1}" for k in range(1, 7) for v in variables]
     j = od._json_get(od.OM_URL, {"latitude": LAT, "longitude": LON, "start_date": str(first), "end_date": str(last),
                                  "hourly": ",".join(names), "models": model, "timezone": "UTC"})  # fmt: skip
@@ -46,7 +43,14 @@ def month(model: str, first: dt.date, last: dt.date, hub: bool = False) -> pd.Da
         for k in range(1, 7):
             for v in variables:
                 out[f"{v}|{k}|{s}"] = np.array(h.get(f"{v}_previous_day{k + 1}") or [None] * len(h["time"]), float)
-    d = pd.DataFrame(out, index=pd.to_datetime(j[0]["hourly"]["time"], utc=True)).astype("float32")
+    return pd.DataFrame(out, index=pd.to_datetime(j[0]["hourly"]["time"], utc=True)).astype("float32")
+
+
+def month(model: str, first: dt.date, last: dt.date, hub: bool = False) -> pd.DataFrame:
+    f = DATA / (model + "_hub" * hub) / f"{first:%Y-%m}.parquet"
+    if f.exists():
+        return pd.read_parquet(f)
+    d = download(model, first, last, hub)
     f.parent.mkdir(parents=True, exist_ok=True)
     d.to_parquet(f)
     time.sleep(1)

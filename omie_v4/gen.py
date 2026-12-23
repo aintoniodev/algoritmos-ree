@@ -18,6 +18,7 @@ from omie_v4 import nwp, runs
 warnings.filterwarnings("ignore")
 HL = {"wind": 365.0, "solar": 90.0, "load": 365.0}
 ALPHA = {"wind": 3.0, "solar": 1.0, "load": 3.0}
+HISTORY = "data/omie_v3/gen_hourly.parquet"
 LAST_KNOWN = 2  # generation is used up to two days before the issue
 
 
@@ -34,8 +35,10 @@ def panel(s: pd.DataFrame, dates) -> dict[str, np.ndarray]:
 
 
 def members(weather: pd.DataFrame, dates: pd.DatetimeIndex, models=("ecmwf_ifs025", "icon_seamless", "gem_seamless"),
-            full_runs=True, hub=()) -> dict[str, dict]:  # fmt: skip
-    """{member: {(var, lead): array (origins, 24, places)}} aligned on issue days ``dates``."""
+            full_runs=True, hub=(), load=nwp.load) -> dict[str, dict]:  # fmt: skip
+    """{member: {(var, lead): array (origins, 24, places)}} aligned on issue days ``dates``.
+
+    ``load(model, end=, hub=)`` returns the archived forecasts; the live issue passes one that adds the last weeks."""
     n = len(dates)
     out = {}
     wd, W = lab.weather_days(weather)
@@ -50,13 +53,13 @@ def members(weather: pd.DataFrame, dates: pd.DatetimeIndex, models=("ecmwf_ifs02
     out["gfs"] = {(v, k): np.stack([at(W[(v, a, k)], pos(k)) for a in reg], -1)
                   for v in nwp.VARS for k in range(1, 7)}  # fmt: skip
     for m in models:
-        last = min(dates[-1] + pd.Timedelta(days=8), pd.Timestamp(nwp.END))
-        P = panel(nwp.load(m, end=str(last.date())), pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=7)))
+        last = dates[-1] + pd.Timedelta(days=8)
+        P = panel(load(m, end=str(last.date())), pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=7)))
         out[m] = {(v, k): np.stack([P[f"{v}|{k}|{s}"][k : k + n] for s in nwp.SITES], -1)
                   for v in nwp.VARS for k in range(1, 7)}  # fmt: skip
         if m in hub:
             P = panel(
-                nwp.load(m, end=str(last.date()), hub=True), pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=7))
+                load(m, end=str(last.date()), hub=True), pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=7))
             )
             out[m] |= {("wind_speed_100m", k): np.stack([P[f"{nwp.HUB[m]}|{k}|{s}"][k : k + n] for s in nwp.SITES], -1)
                        for k in range(1, 7)}  # fmt: skip
@@ -175,9 +178,9 @@ def blend(P: dict[str, np.ndarray], Y: np.ndarray, k: int, hl: float = 90.0, shr
     return out
 
 
-def actual(dates: pd.DatetimeIndex, path="data/omie_v3/gen_hourly.parquet") -> dict[str, np.ndarray]:
+def actual(dates: pd.DatetimeIndex, frame: pd.DataFrame | None = None) -> dict[str, np.ndarray]:
     """{wind, solar, load}: GW by day (issue days plus eight) and local hour."""
-    g = pd.read_parquet(path)[["wind", "solar", "load"]] / 1000
+    g = (pd.read_parquet(HISTORY) if frame is None else frame)[["wind", "solar", "load"]] / 1000
     return panel(g, pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=8)))
 
 

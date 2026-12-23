@@ -15,10 +15,10 @@ HUB = ()  # members that also bring turbine-height wind
 WEIGHTS = gen.blend_mse
 
 
-def table(prices, weather, omip, end) -> tuple[fast.T, list[str]]:
-    """v3's table with the generation features appended, and their names."""
+def table(prices, weather, omip, end, **live) -> tuple[fast.T, list[str]]:
+    """v3's table with the generation features appended, and their names. ``live``: recent `generation` and `load`."""
     t = v3.table(prices, weather, omip, end)
-    new, _ = feats.build(t, weather, hub=HUB, weights=WEIGHTS)
+    new, _ = feats.build(t, weather, hub=HUB, weights=WEIGHTS, **live)
     return t, new
 
 
