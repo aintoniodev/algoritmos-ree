@@ -65,9 +65,9 @@ def add(t, fc: dict, act: dict, prefix="g") -> list[str]:
     return list(f)
 
 
-def build(t, weather: pd.DataFrame, only=None, **kw) -> tuple[list[str], dict]:
+def build(t, weather: pd.DataFrame, only=None, weights=None, **kw) -> tuple[list[str], dict]:
     mem = gen.members(weather, t.O, **kw)
     act = gen.actual(t.O)
-    fc = gen.forecast(mem, act, only)
+    fc = gen.forecast(mem, act, only, weights)
     fc["load"] = load_forecast(t, act, t.O)
     return add(t, fc, act), fc

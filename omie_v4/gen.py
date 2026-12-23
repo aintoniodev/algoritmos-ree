@@ -181,15 +181,16 @@ def actual(dates: pd.DatetimeIndex, path="data/omie_v3/gen_hourly.parquet") -> d
     return panel(g, pd.date_range(dates[0], dates[-1] + pd.Timedelta(days=8)))
 
 
-def forecast(mem: dict, act: dict, only=None) -> dict[str, np.ndarray]:
+def forecast(mem: dict, act: dict, only=None, weights=None) -> dict[str, np.ndarray]:
     """{wind, solar}: (issues, 7, 24) GW. Where no member reaches day 7, day 6 stands in, as in v1-v3."""
+    weights = weights or blend
     out = {}
     for what in ("wind", "solar"):
         r = []
         for k in range(1, 8):
             P = {m: walk(design(d, what, k), act[what], k, HL[what], ALPHA[what])
                  for m, d in mem.items() if ("wind_speed_10m", k) in d and (only is None or m in only)}  # fmt: skip
-            r.append(blend(P, act[what], k) if P else np.full_like(r[-1], np.nan))
+            r.append(weights(P, act[what], k) if P else np.full_like(r[-1], np.nan))
         r = np.stack(r, 1)
         r[:, 6] = np.where(np.isfinite(r[:, 6]), r[:, 6], r[:, 5])
         out[what] = r
