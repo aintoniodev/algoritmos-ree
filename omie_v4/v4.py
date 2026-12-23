@@ -11,8 +11,8 @@ import numpy as np
 from omie_v3 import fast, gram, v3
 from omie_v4 import feats, gen
 
-HUB = ()  # members that also bring turbine-height wind
-WEIGHTS = gen.blend_mse
+HUB = ("ecmwf_ifs025", "icon_seamless", "gem_seamless")  # members that also bring turbine-height wind
+WEIGHTS = gen.blend
 
 
 def table(prices, weather, omip, end, **live) -> tuple[fast.T, list[str]]:
