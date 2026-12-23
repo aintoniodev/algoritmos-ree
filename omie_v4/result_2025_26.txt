@@ -1,0 +1,17 @@
+Wed Dec 23 04:22:15 CET 2026
+55588a7 feat(omie_v4): final recipe with turbine-height wind, chosen on 2024; 2025-26 not opened yet
+lear      MAE 23.372 semanal 11.247 dias [19.2, 20.4, 22.5, 26.3, 26.2, 23.5, 25.5]
+dnn       MAE 23.230 semanal 12.396 dias [17.8, 20.5, 22.9, 26.2, 25.8, 23.1, 26.2]
+combo     MAE 20.879 semanal 8.876 dias [17.8, 18.6, 21.2, 21.8, 21.9, 20.9, 23.9]
+combo_v2  MAE 20.385 semanal 8.876 dias [17.0, 18.1, 20.6, 21.3, 21.6, 20.6, 23.5]
+ours_v3   MAE 19.800 semanal 9.495 dias [17.3, 17.2, 19.6, 20.7, 21.4, 19.7, 22.7]
+combo_v3  MAE 19.589 semanal 9.495 dias [16.9, 17.0, 19.4, 20.6, 21.2, 19.4, 22.6]
+ours_v4   MAE 18.312 semanal 8.927 dias [15.5, 15.8, 18.4, 19.1, 19.5, 18.5, 21.2]
+combo_v4  MAE 18.194 semanal 8.927 dias [15.3, 15.5, 18.3, 19.0, 19.5, 18.5, 21.2]
+{"candidate": "combo_v4", "pass": false, "conditions": {"mae_vs_better_of_lear_dnn": {"value": 18.19447421254008, "threshold": 20.906759779727935, "pass": true, "better_of_lear_dnn": 23.229733088586595, "dm_p": [1.4480461203545696e-06, 3.1513260622360246e-12], "dm_p_pass": true}, "weekly_mean_beats_omip_raw_and_corrected": {"value": {"raw_diff": 0.013285788035629409, "corrected_diff": -0.04309570409768959}, "threshold": "negative in both raw and corrected", "pass": false, "raw_p": 0.9768073028198214, "corrected_p": 0.9286158268737401}, "capture_mon_fri": {"value": 0.718891366250039, "threshold": 0.4, "pass": true}}}
+cobertura 0.8011 ancho 64.5
+combo_v4 - combo_v3: -1.394 t -7.62 mejor en 87/101 {'2025Q1': -0.75, '2025Q2': -0.94, '2025Q3': -1.37, '2025Q4': -1.71, '2026Q1': -1.43, '2026Q2': -0.84, '2026Q3': -1.19, '2026Q4': -3.39}
+ours_v4 - ours_v3: -1.488 t -7.77 mejor en 82/101 {'2025Q1': -0.83, '2025Q2': -1.09, '2025Q3': -1.74, '2025Q4': -1.62, '2026Q1': -1.35, '2026Q2': -1.22, '2026Q3': -1.59, '2026Q4': -2.76}
+combo_v4 - combo_v2: -2.190 t -6.82 mejor en 76/101 {'2025Q1': -1.84, '2025Q2': -1.2, '2025Q3': -1.75, '2025Q4': -3.44, '2026Q1': -2.08, '2026Q2': -1.68, '2026Q3': -1.32, '2026Q4': -4.81}
+Wed Dec 23 04:58:19 CET 2026
+FIN
