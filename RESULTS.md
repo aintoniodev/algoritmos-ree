@@ -260,6 +260,33 @@ aportación en la ablación) queda una duda acotada que la comprobación diaria 
 la meteo descargada (`live/weather/`) y `--score` la compara con el archivo a los 4 días. Si no coinciden, se
 quitan esas dos fuentes y se recalcula.
 
+### Meteorología en vivo frente al archivo: resultado (2026-12-24)
+
+`--score` compara lo descargado en cada emisión con el archivo y dice que no coinciden en los 7 días comparados
+(previsiones para el 14 al 20 de diciembre, 9.072 valores). Hay tres causas:
+
+- **Redondeo, todos los días.** `live/weather/` se guarda con seis cifras y la tolerancia publicada es 1e-6: 2.981
+  valores la superan solo por eso, y la comprobación fallará siempre.
+- **Radiación de ECMWF, previsiones para el 14 al 17.** 40 valores de `sw_blend`, 2,51 W/m² como máximo. Lo emitido hasta
+  el 16 difiere del archivo de hoy y lo posterior no, y al volver a pedir meses antiguos de dos ciudades solo cambia esa
+  radiación: Open-Meteo la ha recalculado. Los meses guardados en `data/`, con los que se entrena, tienen la versión antigua.
+- **Una pasada tardía de ECMWF, previsión para el 19.** 33 valores de temperatura y nubosidad a las 19, 20 y 22 UTC,
+  0,125 °C como máximo. En vivo aún estaba la pasada anterior. Es el riesgo descrito arriba para las horas interpoladas.
+
+Lo que cambia la previsión: 0,4 MW de media y 5,9 como máximo entre la radiación antigua y la nueva, con el mismo MAE en
+esos 7 días. Es una aproximación con los modelos y pesos de diciembre, sin las correcciones finales. No están medidos el
+verano, con más radiación, ni el efecto de la pasada tardía, ni el backtest completo con la radiación nueva.
+
+**Lo que dicen las reglas y lo que se hace.** `PREREG.md` dice que, si no coinciden, las cifras del backtest dejan de valer
+hasta recalcularlas, y más arriba este fichero dice que se quitan ECMWF y ARPEGE. Las dos condiciones se cumplen al pie de
+la letra. Decisión del dueño, 2026-12-24: el modelo sigue como está, para no reiniciar la cuenta en curso por un efecto de
+este tamaño, y **las cifras del backtest de este fichero quedan pendientes de recalcular**. La siguiente versión del modelo
+descargará de nuevo la radiación, volverá a entrenar, recalculará el backtest y corregirá la tolerancia. La prueba
+prospectiva no cambia: puntúa lo que se emitió.
+
+Hasta entonces, `uv run python -m tools.score_weather` hace la comparación sin contar el redondeo. No sustituye a la
+publicada.
+
 ## Prueba prospectiva
 
 **Pendiente: cero días puntuados.** Regla, métrica y periodo en `PREREG.md` (commit anterior al primer día).
