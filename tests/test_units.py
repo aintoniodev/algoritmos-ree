@@ -128,7 +128,9 @@ def test_midnight_units_yield_to_the_other_2350_jobs(tmp_path: Path) -> None:
     assert issue["ExecStart"][0].endswith("-m gridfc_midnight.live")
     assert prepare["ExecStart"][0].endswith("-m gridfc_midnight.live --prepare")
     assert _keys(out / "gridfc-midnight.timer")["OnCalendar"] == ["*-*-* 23:50:00 Europe/Madrid"]
-    assert _keys(out / "gridfc-midnight-prepare.timer")["OnCalendar"] == ["*-*-* 23:20:00 Europe/Madrid"]
+    assert _keys(out / "gridfc-midnight-prepare.timer")["OnCalendar"] == [
+        f"*-*-* {t}:00 Europe/Madrid" for t in ("13:20", "21:20", "23:20")
+    ]
 
 
 def test_unit_path_prefers_tool_dirs_that_survive_upgrades(tmp_path: Path) -> None:
