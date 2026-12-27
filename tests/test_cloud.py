@@ -113,11 +113,11 @@ def test_run_refuses_to_work_on_a_computer(monkeypatch) -> None:
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_cron_starts_each_job_at_its_time_in_madrid_all_year(tmp_path: Path) -> None:
-    (tmp_path / "index.mjs").write_text((cloud.ROOT / "cron" / "src" / "index.js").read_text())
+    (tmp_path / "schedule.mjs").write_text((cloud.ROOT / "cron" / "src" / "schedule.js").read_text())
     (tmp_path / "run.mjs").write_text(
-        "import { jobAt } from './index.mjs';\nconst out = [];\n"
-        "for (let t = Date.UTC(2026, 11, 31); t < Date.UTC(2027, 11, 31); t += 36e5)\n"
-        "  for (const m of [10, 20, 42]) { const j = jobAt(t + m * 6e4); if (j) out.push([t + m * 6e4, j]); }\n"
+        "import { jobAt, nextTick } from './schedule.mjs';\nconst out = [];\n"
+        "for (let t = nextTick(Date.UTC(2026, 11, 31)); t < Date.UTC(2027, 11, 31); t = nextTick(t)) {\n"
+        "  const j = jobAt(t); if (j) out.push([t, j]); }\n"
         "console.log(JSON.stringify(out));\n"
     )
     out = subprocess.run(["node", "run.mjs"], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
