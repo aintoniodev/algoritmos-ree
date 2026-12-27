@@ -357,10 +357,11 @@ def test_map_flags_frozen_artifact_writers_as_dangerous() -> None:
         "install-intraday-r3.sh",
         "gridfc_midnight.live:main",
         "install-midnight.sh",
+        "install-report.sh",
         "tools.frozen:main",
     }
     installers = [e for e in R.MAP if e.target.startswith("install-")]
-    assert len(installers) == 5 and all("--render" in e.flags and "production timers" in e.danger for e in installers)
+    assert len(installers) == 6 and all("--render" in e.flags and "production timers" in e.danger for e in installers)
     text = R.format_map()
     for name in ("gridfc_intraday.live", "tools.replay backtest", "tools.ops.live_run", "tools/ops/alert.py"):
         assert name in text

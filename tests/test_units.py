@@ -21,6 +21,7 @@ INSTALLERS = (
     "install-intraday-rich.sh",
     "install-intraday-r3.sh",
     "install-midnight.sh",
+    "install-report.sh",
 )
 SYSTEM_DIRS = {"/usr/local/bin", "/usr/bin", "/bin"}
 EXPECTED = {
@@ -42,6 +43,12 @@ EXPECTED = {
     "gridfc-midnight.timer",
     "gridfc-midnight-prepare.service",
     "gridfc-midnight-prepare.timer",
+    "gridfc-report.service",
+    "gridfc-report.timer",
+    "gridfc-report-preflight.service",
+    "gridfc-report-preflight.timer",
+    "gridfc-web.service",
+    "gridfc-web.timer",
     "gridfc-alert@.service",
     "gridfc-live.crontab",
 }

@@ -1,0 +1,36 @@
+/* Common look of the pages under aintonio.dev that this Worker serves.  Tokens taken from aintonio.dev. */
+@font-face{font-family:Display;src:url(fonts/display.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Sans;src:url(fonts/sans.woff2) format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Accent;src:url(fonts/accent.woff2) format('woff2');font-weight:100 900;font-style:italic;font-display:swap}
+:root{--bg:#070707;--raised:#121212;--fg:#f2f1ed;--body:#d9d8d3;--muted:#a8a7a2;--line:#2e2e2c;--strong:#5a5a57;
+--ours:#a2fd00;--second:#3e8cf2;--real:#f2f1ed;--ok:#89eda5;--warn:#f3e325;--bad:#ff9a8c;--gutter:clamp(16px,2.2vw,28px);color-scheme:dark}
+:root[data-theme=light]{--bg:#f4f3ef;--raised:#fff;--fg:#121212;--body:#2e2d2a;--muted:#55544f;--line:#d4d3cd;--strong:#8d8c86;
+--ours:#4a7a00;--second:#1f66c4;--real:#121212;--ok:#1f6b3a;--warn:#7a5b00;--bad:#a92d23;color-scheme:light}
+*,::before,::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--body);font:clamp(1rem,.96rem + .15vw,1.0625rem)/1.6 Sans,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,figure,dl,dd{margin:0}ul{padding:0;list-style:none}
+h1,h2,h3{color:var(--fg);font-family:Display,Sans,sans-serif;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(2.25rem,1.2rem + 4.6vw,4.25rem);font-weight:700;letter-spacing:-.04em}
+h2{font-size:clamp(1.6rem,1.2rem + 1.7vw,2.4rem);font-weight:650;letter-spacing:-.03em}
+h3{font-size:1.2rem;font-weight:600;letter-spacing:-.01em}
+em{font-family:Accent,Georgia,serif;font-weight:400;font-variation-settings:'SOFT' 100,'opsz' 144;letter-spacing:-.02em}
+a{color:var(--fg);text-underline-offset:.2em;text-decoration-thickness:1px}
+:focus-visible{outline:2px solid var(--ours);outline-offset:3px;border-radius:2px}
+.wrap{max-width:calc(1080px + 2*var(--gutter));margin-inline:auto;padding-inline:var(--gutter)}
+.top{display:flex;align-items:center;gap:24px;min-height:64px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;text-decoration:none}
+.brand::before{content:'';width:9px;height:9px;border-radius:50%;background:#a2fd00;box-shadow:0 0 0 1px var(--strong)}
+.top nav{margin-left:auto;display:flex;gap:20px}.top nav a{font-size:.9rem;color:var(--muted);text-decoration:none;padding:10px 0}
+.top nav a:hover,.top nav a[aria-current]{color:var(--fg)}
+.lead{max-width:60ch;color:var(--muted);text-wrap:pretty}
+.muted{color:var(--muted)}.small{font-size:.875rem}
+section{padding-block:clamp(36px,5vw,64px)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.94rem}
+th,td{padding:10px 14px 10px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500;font-size:.8125rem}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.stale{border:1px solid var(--warn);border-radius:8px;padding:10px 14px;color:var(--fg)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+footer{border-top:1px solid var(--line);padding-block:28px 48px}
