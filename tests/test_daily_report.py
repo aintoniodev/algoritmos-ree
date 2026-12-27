@@ -1,0 +1,83 @@
+"""tools/daily_report.py and tools/web_data.py: what a review says, what is published, and that nothing private is.  Hermetic."""
+
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+import pytest
+
+from tools import daily_report as dr
+from tools import web_data as wd
+
+NOW = pd.Timestamp("2027-01-08 10:15", tz=dr.TZ)
+
+
+def product(n: int, mae=350.0, rival=400.0, issued=None, on_time=None, key="vispera") -> dr.Product:
+    days = pd.date_range("2027-01-01", periods=n).strftime("%Y-%m-%d")
+    d = pd.DataFrame({"gridfc": mae, "REE D+1": rival}, index=days)
+    issued = n if issued is None else issued
+    return dr.Product(key, "Previsión", "REE D+1", d, issued, issued if on_time is None else on_time)
+
+
+@pytest.mark.parametrize(
+    ("p", "expected"),
+    [
+        (product(6), "pronto"),
+        (product(7), "bien"),
+        (product(7, mae=390, rival=380), "vigilar"),
+        (product(7, mae=518, rival=900), "mal"),  # beats the rival, but no backtest week in twenty was this bad
+        (product(14, mae=480, rival=900), "mal"),  # fine for a week, not for two
+        (product(9, issued=10), "bien"),
+        (product(8, issued=10, on_time=8), "mal"),
+        (product(7, mae=900, rival=950, key="rich"), "bien"),  # no backtest limit for this product
+    ],
+)
+def test_state(p: dr.Product, expected: str) -> None:
+    assert dr.state(p)[0] == expected
+
+
+def test_a_rival_without_data_is_not_a_win() -> None:
+    p = product(7)
+    p.days["REE D+1"] = float("nan")
+    assert dr.state(p)[0] == "vigilar"
+
+
+def test_reviews_come_every_n_days_and_are_kept_once_reached() -> None:
+    assert [dr.due(n, 7) for n in (0, 6, 7, 13, 14, 15)] == [None, None, 7, 7, 14, 14]
+
+
+def test_the_public_summary_is_json_and_says_nothing_about_the_computer() -> None:
+    p = product(3)
+    p.days.iloc[0, 1] = float("nan")
+    out = json.loads(json.dumps(dr.summary([p], {}, NOW, 7), allow_nan=False))
+    (row,) = out["products"]
+    assert row["days"] == 2 and row["next_review"] == 7 and row["by_day"][0]["REE D+1"] is None
+    assert not {"problems", "machine", "path"} & set(out) | {k for k in row if "disk" in k}
+
+
+def test_the_page_escapes_and_lists_the_problems() -> None:
+    text = dr.page([product(7)], {}, ["disco <lleno>"], NOW, 7)
+    assert "disco &lt;lleno&gt;" in text and "va bien" in text
+
+
+@pytest.mark.parametrize(("day", "hours"), [("2027-01-08", 24), ("2027-03-28", 23), ("2027-10-31", 25)])
+def test_day_rows_follow_the_local_day(day: str, hours: int, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(wd.day_ahead, "LIVE", tmp_path)
+    monkeypatch.setattr(wd.sm.live, "OUT", tmp_path)
+    t = pd.Timestamp(day, tz=dr.TZ)
+    real = pd.Series([25000.4], index=[t.tz_convert("UTC")])
+    rows = wd.day_rows(t, real, pd.Series(dtype=float))["hours"]
+    assert len(rows) == hours and rows[0] == {
+        "hour": "00:00",
+        "real": 25000,
+        "morning": None,
+        "midnight": None,
+        "ree": None,
+    }
+
+
+def test_publish_refuses_another_branch(monkeypatch) -> None:
+    monkeypatch.setattr(wd, "_git", lambda *a: "main")
+    with pytest.raises(RuntimeError, match="live/web"):
+        wd.publish("{}", NOW)

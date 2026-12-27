@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La demanda eléctrica de España, hora a hora · aintonio.dev</title>
+<meta name="description" content="Previsión de la demanda eléctrica peninsular para hoy y mañana, comparada cada día con la de Red Eléctrica. Se actualiza sola cada hora.">
+<link rel="canonical" href="https://aintonio.dev/demanda">
+<meta property="og:title" content="La demanda eléctrica de España, hora a hora">
+<meta property="og:description" content="Previsión para hoy y mañana, comparada cada día con la de Red Eléctrica.">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_ES">
+<meta name="theme-color" content="#070707">
+<script src="/theme.js"></script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/demanda/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/demanda/base.css">
+<link rel="stylesheet" href="/demanda/page.css">
+<script src="/demanda/app.js" defer></script>
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="/">aintonio.dev</a>
+<nav aria-label="Secciones"><a href="#aciertos">Aciertos</a><a href="#como">Cómo funciona</a></nav></header>
+<main class="wrap">
+<section class="intro">
+<h1>Cuánta luz va a gastar España <em>mañana</em></h1>
+<p class="lead">Previsión de la demanda eléctrica peninsular, hora a hora. Cada día se compara con lo que pasó de verdad y con la previsión de Red Eléctrica.</p>
+<p id="stale" class="stale" role="status" hidden></p>
+<dl class="now">
+<div><dt>Ahora mismo</dt><dd><b id="now">–</b> MW</dd><dd class="muted small" id="now-at"></dd></div>
+<div><dt>Dentro de una hora</dt><dd><b id="soon">–</b> MW</dd><dd class="muted small" id="soon-at"></dd></div>
+<div><dt>El pico del día siguiente</dt><dd><b id="peak">–</b> MW</dd><dd class="muted small" id="peak-at"></dd></div>
+</dl>
+</section>
+<section aria-labelledby="t-chart">
+<div class="bar"><h2 id="t-chart">El día, hora a hora</h2><div class="tabs" id="tabs" role="group" aria-label="Día"></div></div>
+<ul class="legend" id="legend"></ul>
+<figure id="chart"></figure>
+<p id="chart-note" class="muted small"></p>
+<details><summary>Ver los números</summary><div class="scroll" id="numbers"></div></details>
+</section>
+<section id="aciertos" aria-labelledby="t-scores">
+<h2 id="t-scores">¿Acierta?</h2>
+<p class="lead">Error medio en megavatios: cuanto más bajo, mejor. Son previsiones guardadas antes de saber el resultado, no pruebas con datos del pasado.</p>
+<div class="scroll" id="scores"></div>
+<div id="days"></div>
+<div id="notes" class="muted small"></div>
+</section>
+<section id="como" aria-labelledby="t-how">
+<h2 id="t-how">Cómo funciona</h2>
+<div class="cols">
+<div><h3>09:50, la del día siguiente</h3><p>Cada mañana se calcula el día siguiente entero con la demanda reciente, el tiempo previsto y el calendario.</p></div>
+<div><h3>23:50, la de medianoche</h3><p>Se repite justo antes de empezar el día, con 14 horas más de datos. Está en ensayo hasta el 1 de enero.</p></div>
+<div><h3>Cada hora, las seis siguientes</h3><p>Se corrige sobre la marcha con lo que se acaba de medir.</p></div>
+</div>
+<p class="lead">Cada previsión queda guardada en público, con su hora, antes de que ocurra. <span id="review"></span> El veredicto necesita 30 días: con menos, el azar pesa mucho.</p>
+</section>
+</main>
+<footer class="wrap small muted"><p>Datos de demanda: Red Eléctrica (REData y ESIOS). Esta página no es de Red Eléctrica ni tiene relación con ella. <a href="https://github.com/aintoniodev/algoritmos-ree">Código y previsiones</a>.</p><p id="updated"></p></footer>
+<noscript><p class="wrap">Esta página necesita JavaScript para mostrar los datos.</p></noscript>
+</body>
+</html>
