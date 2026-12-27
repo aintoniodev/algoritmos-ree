@@ -505,6 +505,24 @@ def combine_weather(
     return comb, {"updated_columns": len(updated), "updated_values": int(sum(updated.values())), "missing": missing}
 
 
+def _with_issued_omip(base: pd.DataFrame, origin: pd.Timestamp, archive_root: Path | None = None) -> pd.DataFrame:
+    """Add the weeks after the base file from the OMIP table archived by each earlier issue; base rows win."""
+    base = base.copy()
+    base.index = pd.DatetimeIndex(base.index).normalize()
+    for path in sorted((archive_root or LIVE_RAW).glob("????-??-??/omip.parquet")):
+        issued = pd.Timestamp(path.parent.name)
+        monday = issued + pd.Timedelta(days=1)
+        if issued >= origin or monday in base.index:
+            continue
+        old = pd.read_parquet(path)
+        old.index = pd.DatetimeIndex(old.index).normalize()
+        if monday in old.index:
+            old["session"] = pd.to_datetime(old["session"])
+            base = pd.concat([base, old.loc[[monday], ["settle", "session", "volume"]]])
+    base.index.name = "monday"
+    return base.sort_index()
+
+
 def fetch_live_omip(origin: pd.Timestamp, now=None) -> tuple[pd.DataFrame, dict]:
     """Fetch OMIP settlement for origin+1 from last session strictly before origin day."""
     origin = pd.Timestamp(origin).normalize()
@@ -540,8 +558,7 @@ def fetch_live_omip(origin: pd.Timestamp, now=None) -> tuple[pd.DataFrame, dict]
         day -= dt.timedelta(days=1)
     if found is None:
         return pd.DataFrame(), {"target_monday": str(monday.date()), "label": label, "tried": tried, "found": False}
-    ex = ds.load_omip()
-    ex.index = pd.DatetimeIndex(ex.index).normalize()
+    ex = _with_issued_omip(ds.load_omip(), origin)
     row_df = pd.DataFrame(
         {"settle": [found["settle"]], "session": [found["session"]], "volume": [found["volume"]]},
         index=pd.DatetimeIndex([monday], name="monday"),

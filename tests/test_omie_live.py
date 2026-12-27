@@ -251,3 +251,25 @@ def test_score_v2_section_counts_only_weeks_with_combo_v2(tmp_path):
     assert "Meta v2: **no concluyente**" in v2_md or "Goal check unavailable" in v2_md
     # the v1 part of the score does not depend on the v2 columns
     assert md.split("## Retador v2")[0] == md1.split("## Retador v2")[0]
+
+
+def test_weeks_issued_after_the_base_file_are_recovered(tmp_path):
+    def table(rows):
+        idx = pd.DatetimeIndex([m for m, _ in rows], name="monday")
+        return pd.DataFrame({"settle": [v for _, v in rows], "session": "2026-01-02", "volume": 0.0}, index=idx)
+
+    base = table([("2026-01-05", 50.0), ("2026-01-12", 60.0)]).assign(session=pd.Timestamp("2026-01-02"))
+    for day, rows in {
+        "2026-01-11": [("2026-01-05", 50.0), ("2026-01-12", 99.0)],
+        "2026-01-18": [("2026-01-12", 60.0), ("2026-01-19", 70.0)],
+        "2026-01-25": [("2026-01-26", 80.0)],
+    }.items():
+        (tmp_path / day).mkdir()
+        table(rows).to_parquet(tmp_path / day / "omip.parquet")
+    out = live._with_issued_omip(base, pd.Timestamp("2026-01-25"), tmp_path)
+    assert out["settle"].to_dict() == {
+        pd.Timestamp("2026-01-05"): 50.0,
+        pd.Timestamp("2026-01-12"): 60.0,
+        pd.Timestamp("2026-01-19"): 70.0,
+    }
+    assert pd.api.types.is_datetime64_any_dtype(out["session"])
