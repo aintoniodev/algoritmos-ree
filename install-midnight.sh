@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Midnight day-ahead issue at 23:50 Europe/Madrid (PREREG-medianoche.md): preparation at 23:20, issue at 23:50.
+# The preparation also runs at 13:20 and 21:20, as a spare: the 23:20 one replaces it, and if the weather service refuses
+# us at 23:20 the issue still has the last good one (it reads the demand of the day itself, at 23:50).
 #   ./install-midnight.sh --branch     only create the live/midnight branch and its worktree (before the PR: CI checks it)
 #   ./install-midnight.sh              the same if needed, and install the timers
 #   ./install-midnight.sh --remove     uninstall the timers (the worktree and the branch stay)
@@ -28,8 +30,8 @@ LOW=("Environment=GRIDFC_MIDNIGHT_OUT=$OUT" "Environment=GRIDFC_INTRADAY_R3_OUT=
   "Environment=OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2" "Nice=19" "IOSchedulingClass=idle")
 gridfc_service gridfc-midnight-prepare "gridfc midnight forecast: preparation" 25min "$DIR/live/midnight.log" \
   "/usr/bin/flock -n /tmp/gridfc-midnight-prepare.lock $UV run python -m gridfc_midnight.live --prepare" "${LOW[@]}"
-gridfc_timer gridfc-midnight-prepare "gridfc midnight forecast: preparation at 23:20 Europe/Madrid" \
-  "*-*-* 23:20:00 Europe/Madrid"
+gridfc_timer gridfc-midnight-prepare "gridfc midnight forecast: preparation at 23:20 Europe/Madrid, spares at 13:20 and 21:20" \
+  "*-*-* 13:20:00 Europe/Madrid" "OnCalendar=*-*-* 21:20:00 Europe/Madrid" "OnCalendar=*-*-* 23:20:00 Europe/Madrid"
 gridfc_service gridfc-midnight "gridfc midnight forecast (23:50)" 25min "$DIR/live/midnight.log" \
   "/usr/bin/flock -n /tmp/gridfc-midnight.lock $UV run python -m gridfc_midnight.live" "${LOW[@]}"
 gridfc_timer gridfc-midnight "gridfc midnight forecast every day at 23:50 Europe/Madrid" \
