@@ -67,14 +67,36 @@ def test_day_rows_follow_the_local_day(day: str, hours: int, tmp_path, monkeypat
     monkeypatch.setattr(wd.sm.live, "OUT", tmp_path)
     t = pd.Timestamp(day, tz=dr.TZ)
     real = pd.Series([25000.4], index=[t.tz_convert("UTC")])
-    rows = wd.day_rows(t, real, pd.Series(dtype=float))["hours"]
+    rows = wd.day_rows(t, real, pd.Series(dtype=float), pd.Series(dtype=float))["hours"]
     assert len(rows) == hours and rows[0] == {
         "hour": "00:00",
         "real": 25000,
         "morning": None,
         "midnight": None,
+        "hour_before": None,
         "ree": None,
     }
+
+
+def test_the_official_forecast_is_put_on_our_scale_and_covers_tomorrow() -> None:
+    today = pd.Timestamp("2027-01-08", tz=dr.TZ)
+    hours = pd.date_range(today - pd.DateOffset(days=7), today + pd.Timedelta("12h"), freq="1h", inclusive="left")
+    real = pd.Series(110.0, index=hours.tz_convert("UTC"))
+    real.iloc[-1] = 120.0  # 11:00 of today, with a ratio of its own
+    asked = []
+
+    def before(days):
+        asked.append(days[0])
+        if len(asked) == 1:
+            raise RuntimeError("down")
+        t = pd.Timestamp(days[0], tz=dr.TZ)
+        return pd.Series(200.0, index=pd.date_range(t, periods=24, freq="1h").tz_convert("UTC")), set()
+
+    out = wd.official(today, real, before, lambda *a: pd.Series(100.0, index=real.index))
+    assert [str(d) for d in asked] == ["2027-01-07", "2027-01-08", "2027-01-09"] and len(out) == 48
+    assert out[today + pd.Timedelta("11h")] == pytest.approx(240)
+    assert out[today + pd.Timedelta("10h")] == pytest.approx(220)
+    assert out[today + pd.Timedelta("35h")] == pytest.approx(200 * (1.1 * 7 + 1.2) / 8)
 
 
 def test_publish_refuses_another_branch(monkeypatch) -> None:

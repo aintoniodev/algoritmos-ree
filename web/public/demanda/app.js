@@ -3,7 +3,8 @@ const SERIES = [
 	['real', 'Real'],
 	['morning', 'Previsión de las 09:50'],
 	['midnight', 'Previsión de medianoche'],
-	['ree', 'Previsión de Red Eléctrica'],
+	['hour_before', 'Una hora antes'],
+	['ree', 'Oficial de Red Eléctrica'],
 ];
 const STATES = { bien: ['✓ va bien', 'ok'], vigilar: ['! por detrás', 'warn'], mal: ['✕ mal', 'bad'], pronto: ['pronto para decirlo', 'muted'] };
 const STALE_HOURS = 3;
@@ -32,19 +33,29 @@ const table = (head, rows) =>
 	el('table', {}, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col' }, h)))),
 		el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => (c instanceof Node ? c : el('td', {}, c)))))));
 
+// Lines switched off from the legend; the choice lasts while the page is open.
+const off = new Set();
+function legend(series, ...extra) {
+	$('legend').replaceChildren(...series.map(([k, name, cls = k]) => {
+		const s = svg('svg', { width: 22, height: 4, 'aria-hidden': 'true' });
+		s.append(svg('line', { x1: 1, x2: 21, y1: 2, y2: 2, class: `l ${cls}` }));
+		const b = el('button', { type: 'button', 'aria-pressed': String(!off.has(k)) }, s, name);
+		b.onclick = () => { off.has(k) ? off.delete(k) : off.add(k); chart(); [...$('legend').querySelectorAll('button')].find((e) => e.textContent === name)?.focus(); };
+		return el('li', {}, b);
+	}), ...extra);
+}
+
 function chart() {
 	const day = data.days[shown];
 	const box = $('chart');
 	const hours = day.hours;
-	const has = SERIES.filter(([k]) => hours.some((h) => h[k] != null));
+	const known = SERIES.filter(([k]) => hours.some((h) => h[k] != null));
+	const has = known.filter(([k]) => !off.has(k));
 	const values = hours.flatMap((h) => has.map(([k]) => h[k])).filter((v) => v != null);
 	$('numbers').replaceChildren();
-	$('legend').replaceChildren(...has.map(([k, name]) => {
-		const s = svg('svg', { width: 18, height: 4, 'aria-hidden': 'true' });
-		s.append(svg('line', { x1: 1, x2: 17, y1: 2, y2: 2, class: `l ${k}` }));
-		return el('li', {}, s, name);
-	}));
-	if (!values.length) { box.replaceChildren(el('p', { className: 'muted' }, 'Todavía no hay datos de este día.')); return; }
+	legend(known);
+	$('chart-note').textContent = '';
+	if (!values.length) { box.replaceChildren(el('p', { className: 'muted' }, known.length ? 'Elige alguna línea en la leyenda.' : 'Todavía no hay datos de este día.')); return; }
 	const w = box.clientWidth, h = box.clientHeight, left = 52, right = 10, top = 10, bottom = 26;
 	const lo = Math.floor((Math.min(...values) - 300) / 2000) * 2000, hi = Math.ceil((Math.max(...values) + 300) / 2000) * 2000;
 	const x = (i) => left + (i * (w - left - right)) / (hours.length - 1), y = (v) => top + ((hi - v) * (h - top - bottom)) / (hi - lo);
@@ -76,9 +87,11 @@ function chart() {
 	const leave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dots.replaceChildren(); };
 	box.onpointermove = move; box.onpointerdown = move; box.onpointerleave = leave;
 	box.replaceChildren(s, tip);
-	const n = hours.filter((r) => r.real != null && r.morning != null);
-	const err = n.length ? n.reduce((a, r) => a + Math.abs(r.real - r.morning), 0) / n.length : null;
-	$('chart-note').textContent = `${dayName(day.day)}. Megavatios de media en cada hora.` + (err == null ? '' : ` La previsión de las 09:50 falla ${mw(err)} MW de media en las ${n.length} horas ya medidas.`);
+	// Every forecast on the same hours, those that all of them and the real demand have.
+	const rivals = known.filter(([k]) => k !== 'real');
+	const n = hours.filter((r) => known.every(([k]) => r[k] != null));
+	const errors = n.length && rivals.length < known.length ? rivals.map(([k, name]) => `${name}, ${mw(n.reduce((a, r) => a + Math.abs(r.real - r[k]), 0) / n.length)} MW`) : [];
+	$('chart-note').textContent = `${dayName(day.day)}. Megavatios de media en cada hora.` + (errors.length ? ` Error medio en ${n.length === 1 ? 'la hora ya medida' : `las ${n.length} horas ya medidas`}: ${errors.join('; ')}.` : '');
 	$('numbers').replaceChildren(table(['Hora', ...has.map(([, name]) => name)], hours.map((r) => [r.hour, ...has.map(([k]) => mw(r[k]))])));
 }
 

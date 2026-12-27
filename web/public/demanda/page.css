@@ -9,12 +9,15 @@
 .tabs button{font:inherit;font-size:.9rem;color:var(--muted);background:none;border:0;padding:9px 16px;min-height:44px;cursor:pointer}
 .tabs button+button{border-left:1px solid var(--line)}.tabs button[aria-pressed=true]{background:var(--raised);color:var(--fg);font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:18px;font-size:.9rem}
-.legend li{display:flex;align-items:center;gap:8px}.legend svg{flex:none}
+.legend li{display:flex;align-items:center}.legend svg{flex:none}
+.legend button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0;font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.legend button[aria-pressed=false]{color:var(--muted);text-decoration:line-through}.legend button[aria-pressed=false] svg{opacity:.35}
 #chart{position:relative;margin-top:10px;height:340px}#chart svg{display:block;width:100%;height:100%;overflow:visible}
 .grid{stroke:var(--line);stroke-width:1}.axis{fill:var(--muted);font:12px Sans,sans-serif}
 .l{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.l.real{stroke:var(--real);stroke-width:2.5}
-.l.morning{stroke:var(--ours)}.l.midnight{stroke:var(--second)}.l.ree{stroke:var(--strong)}
-.d.real{fill:var(--real)}.d.morning{fill:var(--ours)}.d.midnight{fill:var(--second)}.d.ree{fill:var(--strong)}.d{stroke:var(--bg);stroke-width:2}
+.l.morning{stroke:var(--ours)}.l.midnight{stroke:var(--second)}.l.ree{stroke:var(--rival);stroke-dasharray:6 5}.l.hour_before{stroke:var(--hour)}
+.l.x1{stroke:var(--x1);stroke-dasharray:2 4}.l.x2{stroke:var(--x2);stroke-dasharray:10 4}.l.x3{stroke:var(--x3);stroke-dasharray:8 3 2 3}
+.d.real{fill:var(--real)}.d.morning{fill:var(--ours)}.d.midnight{fill:var(--second)}.d.ree{fill:var(--rival)}.d.hour_before{fill:var(--hour)}.d.x1{fill:var(--x1)}.d.x2{fill:var(--x2)}.d.x3{fill:var(--x3)}.d{stroke:var(--bg);stroke-width:2}
 .cross{stroke:var(--strong);stroke-width:1}
 .tip{position:absolute;top:0;pointer-events:none;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:.85rem;white-space:nowrap;color:var(--fg);font-variant-numeric:tabular-nums}
 .tip span{color:var(--muted);margin-right:10px}.tip div{display:flex;justify-content:space-between}
