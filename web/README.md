@@ -8,3 +8,7 @@
   Actualizarlos no exige desplegar.
 
 Desplegar solo cuando cambia la página: `cd web && npx wrangler deploy`. Probar en local: `npx wrangler dev`.
+
+`aintonio.dev/precio` va en el mismo Worker: `public/precio.html` y `public/precio/`. Sus datos (`precio.json`, rama
+`live/web-precio`) los genera cada hora GitHub Actions (`.github/workflows/price-page.yml`, `tools/omie_web.py`), sin
+ningún ordenador encendido ni secretos.

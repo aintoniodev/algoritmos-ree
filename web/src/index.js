@@ -3,6 +3,7 @@
 const RAW = 'https://raw.githubusercontent.com/aintoniodev/algoritmos-ree/';
 const FEEDS = {
 	'/demanda/datos.json': `${RAW}live/web/datos.json`,
+	'/precio/datos.json': `${RAW}live/web-precio/precio.json`,
 };
 const TTL = 120; // seconds
 

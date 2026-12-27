@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El precio de la luz a siete días · aintonio.dev</title>
+<meta name="description" content="Previsión del precio mayorista de la luz en España para la semana siguiente, comparada con LEAR, DNN y los futuros de OMIP.">
+<link rel="canonical" href="https://aintonio.dev/precio">
+<meta property="og:title" content="El precio de la luz a siete días">
+<meta property="og:description" content="Se publica cada domingo y se compara cada día con el precio real.">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_ES">
+<meta name="theme-color" content="#070707">
+<script src="/theme.js"></script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/demanda/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/demanda/base.css">
+<link rel="stylesheet" href="/demanda/page.css">
+<link rel="stylesheet" href="/precio/page.css">
+<script src="/precio/app.js" defer></script>
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="/">aintonio.dev</a>
+<nav aria-label="Secciones"><a href="/demanda">Demanda</a><a href="/precio" aria-current="page">Precio</a></nav></header>
+<main class="wrap">
+<section class="intro">
+<h1>Cuánto va a costar la luz <em>esta semana</em></h1>
+<p class="lead">Previsión del precio mayorista en España, hora a hora y a siete días. Se publica cada domingo, antes de saber ningún precio, y se compara con lo que pasa de verdad.</p>
+<p id="stale" class="stale" role="status" hidden></p>
+<dl class="now">
+<div><dt>Media prevista de la semana</dt><dd><b id="mean">–</b> €/MWh</dd><dd class="muted small" id="mean-at"></dd></div>
+<div><dt>Día laborable más barato</dt><dd><b id="cheap">–</b></dd><dd class="muted small" id="cheap-at"></dd></div>
+<div><dt>Error por hora, semanas cerradas</dt><dd><b id="error">–</b> €/MWh</dd><dd class="muted small" id="error-at"></dd></div>
+</dl>
+</section>
+<section aria-labelledby="t-chart">
+<div class="bar"><h2 id="t-chart">La semana, hora a hora</h2><label class="pick">Semana <select id="week"></select></label></div>
+<ul class="legend" id="legend"></ul>
+<figure id="chart"></figure>
+<p id="chart-note" class="muted small"></p>
+<h3 class="sub">Media de cada día (€/MWh)</h3>
+<div class="scroll" id="days-table"></div>
+</section>
+<section aria-labelledby="t-week">
+<h2 id="t-week">Quién acierta más esa semana</h2>
+<p class="lead" id="week-note"></p>
+<div class="scroll" id="week-table"></div>
+</section>
+<section aria-labelledby="t-total">
+<h2 id="t-total">El acumulado</h2>
+<p class="lead" id="total-note"></p>
+<div class="scroll" id="total-table"></div>
+</section>
+<section id="como" aria-labelledby="t-how">
+<h2 id="t-how">Con quién se compara</h2>
+<div class="cols">
+<div><h3>LEAR y DNN</h3><p>Los dos métodos de referencia en la investigación sobre precios eléctricos: uno estadístico y otro con redes neuronales. La previsión oficial los combina con nuestro modelo.</p></div>
+<div><h3>OMIP</h3><p>El mercado de futuros. Da un solo precio para toda la semana, así que su error por hora es el de un precio plano. La comparación justa es la de la media semanal.</p></div>
+<div><h3>De la v1 a la v4</h3><p>La v1 es la oficial. Las demás están a prueba, y la v3 y la v4 empezaron una semana más tarde. Todas quedan guardadas en público antes de saber el resultado.</p></div>
+</div>
+</section>
+</main>
+<footer class="wrap small muted"><p>Precios reales: OMIE. Futuros: OMIP. Esta página no tiene relación con ninguno de los dos y no es una recomendación de compra. <a href="https://github.com/aintoniodev/algoritmos-ree">Código y previsiones</a>.</p><p id="updated"></p></footer>
+<noscript><p class="wrap">Esta página necesita JavaScript para mostrar los datos.</p></noscript>
+</body>
+</html>
