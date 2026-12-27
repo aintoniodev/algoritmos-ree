@@ -1,6 +1,6 @@
 // Which job starts when.  The clock ticks at these minutes of every hour and decides by the time in Madrid, which
 // also covers the changes of clock (whole hours, so the minutes are the same in UTC).
-const MINUTES = [4, 10, 15, 19, 20, 34, 42, 43, 49, 55];
+const MINUTES = [4, 10, 15, 19, 20, 30, 34, 42, 43, 49, 55];
 
 /** The job that starts at `ms`, or null. */
 export function jobAt(ms) {
@@ -13,6 +13,7 @@ export function jobAt(ms) {
 	if (at === '10:15' || at === '20:15') return 'report'; // it also refreshes the data of the page
 	if (['04', '19', '34', '49'].includes(minute) || at === '09:43') return 'snap'; // at :07 :22 :37 :52 and 09:45
 	if (minute === '55') return 'web';
+	if (minute === '30') return 'price'; // .github/workflows/price-page.yml, the data of /precio
 	return minute === '42' && hour !== '23' ? 'intraday' : null;
 }
 

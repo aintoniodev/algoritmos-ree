@@ -1,8 +1,8 @@
-// Starts the forecast workflow some minutes before each issue.
+// Starts the forecast workflow some minutes before each issue, and the one of the price page every hour.
 import { DurableObject } from 'cloudflare:workers';
 import { jobAt, nextTick } from './schedule.js';
 
-const WORKFLOW = 'https://api.github.com/repos/aintoniodev/algoritmos-ree/actions/workflows/forecast.yml/dispatches';
+const WORKFLOWS = 'https://api.github.com/repos/aintoniodev/algoritmos-ree/actions/workflows/';
 
 export class Clock extends DurableObject {
 	/** Sets the alarm if there is none; harmless to call at any time.  Returns the next tick and the last start. */
@@ -28,11 +28,12 @@ export class Clock extends DurableObject {
 	}
 
 	async start(job) {
+		const [file, inputs] = job === 'price' ? ['price-page.yml', {}] : ['forecast.yml', { job }];
 		for (let k = 0; ; k++) {
-			const r = await fetch(WORKFLOW, {
+			const r = await fetch(`${WORKFLOWS}${file}/dispatches`, {
 				method: 'POST',
 				headers: { authorization: `Bearer ${this.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'gridfc-cron' },
-				body: JSON.stringify({ ref: 'main', inputs: { job } }),
+				body: JSON.stringify({ ref: 'main', inputs }),
 			}).catch((e) => ({ ok: false, status: String(e) }));
 			if (r.ok) return 'started';
 			console.error(job, 'try', k + 1, 'GitHub answered', r.status);

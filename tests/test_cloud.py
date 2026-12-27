@@ -193,7 +193,8 @@ def test_the_cron_starts_each_job_at_its_time_in_madrid_all_year(tmp_path: Path)
     assert {t.minute for t in snaps if t.hour != 9} == {7, 22, 37, 52}
     assert {f"{t:%M}" for t in snaps if t.hour == 9} == {"07", "22", "37", "45", "52"} and len(snaps) == 365 * 97
     assert len(when["web"]) == 365 * 24 and {f"{t:%H:%M}" for t in when["report"]} == {"10:15", "20:15"}
-    assert set(when) == set(cloud.JOBS)
+    assert len(when["price"]) == 365 * 24
+    assert set(when) == {*cloud.JOBS, "price"}  # price is a workflow of its own
 
 
 def test_live_publishes_on_the_real_branches_and_never_replaces_a_forecast(monkeypatch, tmp_path: Path) -> None:
