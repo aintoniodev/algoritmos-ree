@@ -3,6 +3,7 @@
     uv run python -m tools.cloud seed              on the computer that issues: upload the first copy of the state
     uv run python -m tools.cloud run JOB           on the runner; JOB is dayahead, midnight, intraday or monthly
     uv run python -m tools.cloud run JOB --now     same, without waiting for the issue time (a trial: published under trial/)
+    uv run python -m tools.cloud exec MODULE ...   used by `run`: the job, with its refused and slow requests logged
     uv run python -m tools.cloud compare           what the runner published against what the computer published
 
 SHADOW: for now the runner only shadows the computer.  Its `origin` pushes to a throwaway repository on the runner, so
@@ -16,11 +17,14 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -142,6 +146,7 @@ def shadow_setup() -> dict[str, str]:
             sh("git", "fetch", "-q", "--depth=1", "origin", f"+{branch}:refs/remotes/origin/{branch}")
             sh("git", "worktree", "add", "-q", "-B", branch, out, f"origin/{branch}")
     env |= {
+        "GRIDFC_CLOUD_WORK": str(WORK),
         "GRIDFC_INTRADAY_R3_OUT": str(WORK / "r3"),
         "GRIDFC_INTRADAY_RICH_OUT": str(WORK / "rich"),
         "GRIDFC_MIDNIGHT_OUT": str(WORK / "midnight"),
@@ -151,7 +156,56 @@ def shadow_setup() -> dict[str, str]:
 
 def start(module: list[str], env: dict) -> subprocess.Popen:
     say("start", *module)
-    return subprocess.Popen([sys.executable, "-m", *module], cwd=ROOT, env=env)
+    return subprocess.Popen([sys.executable, "-m", "tools.cloud", "exec", *module], cwd=ROOT, env=env)
+
+
+def reply_file(url: str, params) -> Path:
+    key = json.dumps([url, sorted((params or {}).items())], default=str)
+    return WORK / "replies" / hashlib.sha256(key.encode()).hexdigest()
+
+
+def exec_module(module: str, args: list[str]) -> None:
+    """Run a job as `python -m` would, with two changes to its requests:
+    - the refused and the slow ones are logged (never the query or the headers): the jobs retry them in silence;
+    - Open-Meteo sometimes leaves a repeated request of a runner without answer, and each one costs the job 100 s.  With
+      GRIDFC_CLOUD_REUSE set (the 09:50 issue), a request it does not answer in 20 s gets the reply that the very same
+      request had in the preparation, if that was less than an hour ago."""
+    import requests
+
+    send = requests.Session.request
+    reuse = bool(os.environ.get("GRIDFC_CLOUD_REUSE"))
+
+    def request(self, method, url, **kw):
+        weather = "open-meteo.com" in url
+        saved = reply_file(url, kw.get("params"))
+        ready = weather and reuse and saved.exists() and time.time() - saved.stat().st_mtime < 3600
+        if ready:
+            kw["timeout"] = 20
+        t, what, r = time.monotonic(), "no answer", None
+        try:
+            r = send(self, method, url, **kw)
+            what = str(r.status_code)
+        except requests.RequestException:
+            if not ready:
+                raise
+        finally:
+            s = time.monotonic() - t
+            if what != "200" or s > 5:
+                print(f"http {what} in {s:.1f} s: {url.split('?')[0]}", file=sys.stderr, flush=True)
+        if weather and what == "200":
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            tmp = saved.with_suffix(f".{threading.get_ident()}")
+            tmp.write_bytes(r.content)
+            tmp.replace(saved)
+        elif ready:
+            print("  reply of the preparation used instead", file=sys.stderr, flush=True)
+            r = requests.Response()
+            r.status_code, r._content, r.encoding = 200, saved.read_bytes(), "utf-8"
+        return r
+
+    requests.Session.request = request
+    sys.argv = [module, *args]
+    runpy.run_module(module, run_name="__main__", alter_sys=True)
 
 
 def finish(jobs: list[subprocess.Popen]) -> bool:
@@ -222,7 +276,7 @@ def run_dayahead(env: dict, t: dt.datetime | None) -> bool:
     finish([start(["gridfc.live", "--prepare"], env)])
     if t:
         wait_until(t)
-    ok = finish([start(["gridfc.live", "--dry-run"], env)])
+    ok = finish([start(["gridfc.live", "--dry-run"], env | {"GRIDFC_CLOUD_REUSE": "1"})])
     dry = ROOT / "live" / "dry-run"
     folder = "" if t else "trial/"
     publish("dayahead", [(f, f"{folder}dayahead/{f.relative_to(dry)}") for f in sorted(dry.glob(f"**/{target}.csv"))])
@@ -260,7 +314,10 @@ def run_midnight(env: dict, t: dt.datetime | None) -> bool:
         wait_until(t - dt.timedelta(minutes=30))
     while not finish([start(["gridfc_midnight.live", "--prepare"], env)]) and dt.datetime.now(TZ) < last:
         time.sleep(30)
-    return run_issues(env, t, {"r3": R3, "rich": RICH, "midnight": ["gridfc_midnight.live"]})
+    jobs = {"r3": R3, "rich": RICH, "midnight": ["gridfc_midnight.live"]}
+    if not t:
+        del jobs["midnight"]  # it would wait for the data of 23:50: a trial only prepares it
+    return run_issues(env, t, jobs)
 
 
 def run(job: str, now: bool) -> None:
@@ -353,9 +410,14 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run")
     r.add_argument("job", choices=JOBS)
     r.add_argument("--now", action="store_true")
+    e = sub.add_parser("exec")
+    e.add_argument("module")
+    e.add_argument("args", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     if a.cmd == "run":
         run(a.job, a.now)
+    elif a.cmd == "exec":
+        exec_module(a.module, a.args)
     else:
         {"seed": seed, "compare": compare}[a.cmd]()
 

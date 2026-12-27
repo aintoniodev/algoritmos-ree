@@ -104,6 +104,67 @@ def test_the_shadow_pushes_nowhere_and_drops_the_issue_of_the_computer(tmp_path:
     assert cloud.new_files(tree, since) == ["2026-12-28/0950.csv"]
 
 
+def test_exec_logs_refused_requests_without_their_query(monkeypatch, capsys, tmp_path: Path) -> None:
+    import sys
+
+    import requests
+
+    class Refused:
+        status_code = 429
+
+    monkeypatch.setattr(requests.Session, "request", lambda *a, **k: Refused())
+    monkeypatch.setattr(sys, "argv", ["x"])
+    (tmp_path / "a_job.py").write_text(
+        "import sys, requests\nrequests.get('https://x.test/a?key=secret')\nprint(sys.argv[1:])\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    cloud.main(["exec", "a_job", "--model", "rich"])
+    out = capsys.readouterr()
+    assert "http 429" in out.err and "https://x.test/a" in out.err and "secret" not in out.err
+    assert out.out == "['--model', 'rich']\n"
+
+
+@pytest.mark.parametrize("reuse", [True, False])
+def test_the_issue_reuses_the_weather_of_the_preparation_only_if_there_is_no_answer(
+    reuse: bool, monkeypatch, capsys, tmp_path: Path
+) -> None:
+    import sys
+
+    import requests
+
+    def answer(body: bytes | None):
+        def send(self, method, url, **kw):
+            if body is None:
+                raise requests.ConnectTimeout
+            r = requests.Response()
+            r.status_code, r._content = 200, body
+            return r
+
+        monkeypatch.setattr(requests.Session, "request", send)
+
+    def job(params: str) -> str:
+        monkeypatch.setattr(sys, "argv", ["x"])
+        code = f"import requests\nprint(requests.get('https://api.open-meteo.com/x', params={params}, timeout=90).json())\n"
+        (tmp_path / "a_job.py").write_text(code)
+        cloud.main(["exec", "a_job"])
+        return capsys.readouterr().out.strip()
+
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.setattr(cloud, "WORK", tmp_path / "work")
+    answer(b"[1]")
+    assert job("{'day': 1}") == "[1]"
+    if reuse:
+        monkeypatch.setenv("GRIDFC_CLOUD_REUSE", "1")
+    answer(b"[2]")
+    assert job("{'day': 1}") == "[2]"  # a fresh answer always wins
+    answer(None)
+    if reuse:
+        assert job("{'day': 1}") == "[2]"
+    with pytest.raises(requests.ConnectTimeout):
+        job("{'day': 2}" if reuse else "{'day': 1}")
+
+
 def test_run_refuses_to_work_on_a_computer(monkeypatch) -> None:
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.delenv("GRIDFC_CLOUD_WORK", raising=False)
