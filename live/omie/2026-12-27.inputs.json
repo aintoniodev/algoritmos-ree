@@ -1,0 +1,198 @@
+{
+  "archive_dir": "/Users/antonio/.t3/worktrees/algoritmos-ree/t3-021430d0-ea894583740638d9/data/omie/live/2026-12-27",
+  "created_at": "2026-12-27T08:42:07.795450+00:00",
+  "files": [
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE prices through issue Sunday",
+      "path": "prices.parquet",
+      "sha256": "927cc0519be0f720bc628f2869e73ad8b318ac65ecdcc2525e97b481fb9c3eb4"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261219.1",
+      "sha256": "a8f924d27c254cd9be3f83cd9b96bb643b55e722e208c390bedad4ae2b4caf4a"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261220.1",
+      "sha256": "2210dcccbc396a2f76ebccb4166d5b7ca70b356c7992aa4969d09b28f95882ca"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261221.1",
+      "sha256": "ad55668da243169f0206985b4031cbff2ffd9b74f0c04126902d630eada41f23"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261222.1",
+      "sha256": "973ee353885586050b16a9c3a8f1679b2fa8dc72ac681404f1277e91c960004a"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261223.1",
+      "sha256": "4fe06f259dfa9ce98b85e781c963e4354804e3886d35e35a7cce8e00c8342b56"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261224.1",
+      "sha256": "ad65c7c9bccba79b76135faf6bfbd4f6d3f16c63c1f24c9e4389967b2b7a05fc"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261225.1",
+      "sha256": "879d0ca5138f5e91b1977eb88392c35732e650a03b4a68436b41d360743273a1"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261226.1",
+      "sha256": "57152be9b83178646656ec340c52f701129fb9bb131cedf44736eb3c3acd80a4"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "label": "OMIE daily raw",
+      "path": "raw/omie_daily/marginalpdbc_20261227.1",
+      "sha256": "ec5201b206d8c14fbcc788b9f018caf9c8902ef104a74e92506a38a8106758ec"
+    },
+    {
+      "fetched_at": "2026-12-27T08:00:16.903302+00:00",
+      "label": "Open-Meteo current forecast raw (temp)",
+      "path": "raw/weather_temp.json",
+      "sha256": "e322bac9811523e047d0d9d82670f566adbd995e368a37043de618b04d0d3aef"
+    },
+    {
+      "fetched_at": "2026-12-27T08:00:16.903302+00:00",
+      "label": "Open-Meteo current forecast raw (energy)",
+      "path": "raw/weather_energy.json",
+      "sha256": "9155c93aa956870108969f8688e58c3609c04909de65904909a45219e4c8e946"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.427415+00:00",
+      "label": "Open-Meteo Previous Runs supplement (temp)",
+      "path": "raw/weather_prev_temp.json",
+      "sha256": "5c8c811498b373150c77f2f01e76bd1da2d889a6e11dd1966f5a6d5c6ed3ea62"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:04.427415+00:00",
+      "label": "Open-Meteo Previous Runs supplement (energy)",
+      "path": "raw/weather_prev_energy.json",
+      "sha256": "1d0b5e23aad2de6aa4268a4a539d067036561e2f38ef9656febdec842f341ca6"
+    },
+    {
+      "fetched_at": "2026-12-27T08:00:16.903302+00:00",
+      "label": "live weather mapped to training lead columns",
+      "path": "weather_live.parquet",
+      "sha256": "fd33703007a23e47c54371188379394a5abf773592286dbeba38530851f2c5f0"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:07.794540+00:00",
+      "label": "OMIP table used",
+      "path": "omip.parquet",
+      "sha256": "fcf5611da5616e975d0cde18231cfca2fbd58bb945bd60cc4ef0a431d93dcf8a"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:07.794540+00:00",
+      "label": "OMIP raw page",
+      "path": "raw/omip.html",
+      "sha256": "bd6c099e2d75fd440e7ff5ac7bf0925438025a430e5157d70bbba30c8944bc3b"
+    },
+    {
+      "fetched_at": "2026-12-27T08:42:07.794540+00:00",
+      "label": "OMIP selected settlement",
+      "path": "raw/omip.json",
+      "sha256": "2ffac7d3e3534b80646528a23da7a7028ada176ad20b8a5e49986032be2b73ab"
+    }
+  ],
+  "inputs": {
+    "omip": {
+      "fetched_at": "2026-12-27T08:42:07.794540+00:00",
+      "found": true,
+      "label": "FTB Wk53-26",
+      "session": "2026-12-24",
+      "settle": 100.27,
+      "target_monday": "2026-12-28",
+      "tried": [
+        "2026-12-25",
+        "2026-12-24"
+      ],
+      "volume": 0.0
+    },
+    "prices": {
+      "expected_origin_hours": 24,
+      "fetched_at": "2026-12-27T08:42:04.379200+00:00",
+      "fetched_days": [
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-27"
+      ],
+      "last_local_date": "2026-12-27",
+      "missing_days": [],
+      "origin_rows": 24,
+      "rows": 52488
+    },
+    "weather": {
+      "archive_supplement": {
+        "end_date": "2027-01-04",
+        "fetched_at": "2026-12-27T08:42:04.427415+00:00",
+        "first": "2026-12-19 00:00:00+00:00",
+        "last": "2027-01-04 23:00:00+00:00",
+        "needed": true,
+        "rows": 408,
+        "start_date": "2026-12-19"
+      },
+      "days_mapped": {
+        "lead_1_6_local_days": [
+          "2026-12-28",
+          "2026-12-29",
+          "2026-12-30",
+          "2026-12-31",
+          "2027-01-01",
+          "2027-01-02"
+        ],
+        "lead_7_persisted_local_day": "2027-01-02"
+      },
+      "fetched_at": "2026-12-27T08:00:16.903302+00:00",
+      "mapped_file": "weather_live.parquet",
+      "overlay": {
+        "missing": [],
+        "updated_columns": 0,
+        "updated_values": 0
+      },
+      "raw_files": [
+        "raw/weather_temp.json",
+        "raw/weather_energy.json",
+        "raw/weather_prev_temp.json",
+        "raw/weather_prev_energy.json"
+      ],
+      "source": "Open-Meteo current forecast API /v1/forecast (gfs_seamless, UTC)"
+    }
+  },
+  "manifest_path": "/Users/antonio/.t3/worktrees/algoritmos-ree/t3-021430d0-ea894583740638d9/data/omie/live/2026-12-27/manifest.json",
+  "origin": "2026-12-27",
+  "timings": {
+    "inputs": 3.704,
+    "ours": 9.606,
+    "rival_dnn": 183.007,
+    "rival_lear": 61.376,
+    "rivals": 183.795,
+    "v2": 23.205
+  },
+  "v2": {
+    "ok": true
+  },
+  "wall_seconds": 224.336
+}
