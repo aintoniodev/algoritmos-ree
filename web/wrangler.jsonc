@@ -1,0 +1,19 @@
+{
+  // aintonio.dev/demanda: a Worker of its own in front of the main site, which it does not touch.
+  // Another page is another folder in public/, another route here and another line in FEEDS (src/index.js).
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "aintonio-redelectrica",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "aintonio.dev/demanda", "zone_name": "aintonio.dev" },
+    { "pattern": "aintonio.dev/demanda/*", "zone_name": "aintonio.dev" }
+  ]
+}
