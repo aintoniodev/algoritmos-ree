@@ -5,3 +5,4 @@
 .l.ree{stroke-dasharray:6 5}
 .best{color:var(--ok);font-weight:600}
 #week-table,#total-table{margin-top:20px}
+h2+.lead{margin-top:16px}
