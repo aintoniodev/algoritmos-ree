@@ -1,9 +1,9 @@
 # last_sample: 2026-12-27 11:35:00+00:00
-# issued_at: 2026-12-27T12:53:49.272366+01:00
+# issued_at: 2026-12-27T12:54:48.759129+01:00
 # tau: 2026-12-27T12:50:00+01:00
 # model: gridfc_intraday.r3
 # code: 842dec7a582d8931d8c6db3d8b27e78abbfd32de
-# seconds: 10.7
+# seconds: 9.3
 h,target_utc,base_mw,intradia_mw,ree_prevista_at_issue_mw
 1,2026-12-27T12:00Z,31651.0,32538.0,
 2,2026-12-27T13:00Z,32407.7,32980.5,
