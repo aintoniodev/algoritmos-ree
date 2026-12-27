@@ -1,0 +1,131 @@
+"""tools/cloud.py and cron/: what each part of the state holds, when a run is on time, and that the shadow cannot reach
+the real branches.  Hermetic: git runs against temporary repositories."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tools import cloud
+
+
+def madrid(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text).replace(tzinfo=cloud.TZ)
+
+
+def git(*args, cwd: Path) -> str:
+    who = ["-c", "user.name=t", "-c", "user.email=t@invalid"]
+    return subprocess.run(
+        ["git", *who, *map(str, args)], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def test_a_part_leaves_the_research_files_out(tmp_path: Path) -> None:
+    for f in (
+        "dayahead.parquet",
+        "backtest-production.parquet",
+        "models/ridge/2026-12.pkl",
+        "models-research/ridge/2026-12.pkl",
+    ):
+        p = tmp_path / "intraday_r3" / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.touch()
+    assert cloud.part_files("r3", tmp_path) == ["intraday_r3/dayahead.parquet", "intraday_r3/models"]
+    with pytest.raises(RuntimeError):
+        cloud.part_files("midnight", tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("job", "now", "expected"),
+    [
+        ("dayahead", "2026-12-28T09:21", "2026-12-28T09:50"),
+        ("dayahead", "2026-12-28T09:58", "2026-12-28T09:50"),  # late, but it can still be issued before 10:00
+        ("dayahead", "2026-12-28T10:30", None),
+        ("midnight", "2026-12-28T23:12", "2026-12-28T23:50"),
+        ("intraday", "2026-12-28T10:43", "2026-12-28T10:50"),
+    ],
+)
+def test_issue_time(job: str, now: str, expected: str | None) -> None:
+    if expected is None:
+        with pytest.raises(SystemExit):
+            cloud.issue_time(job, madrid(now))
+    else:
+        assert cloud.issue_time(job, madrid(now)) == madrid(expected)
+
+
+def test_deadlines() -> None:
+    assert cloud.deadline("dayahead", "2026-12-29.csv") == madrid("2026-12-28T10:00")
+    assert cloud.deadline("midnight", "2026-12-29.csv") == madrid("2026-12-29T00:00")
+    assert cloud.deadline("r3", "2026-12-28/0950.csv") == madrid("2026-12-28T09:59:59")
+
+
+def test_compare_file() -> None:
+    a = "# issued_at: x\nh,mw\n1,100\n2,200\n"
+    assert cloud.compare_file(a, a.replace("200", "206"), "mw") == (3.0, 6.0)
+    assert cloud.compare_file(a, "h,mw\n1,100\n", "mw")[1] == float("inf")
+
+
+def test_the_shadow_pushes_nowhere_and_drops_the_issue_of_the_computer(tmp_path: Path, monkeypatch) -> None:
+    real, root = tmp_path / "real.git", tmp_path / "root"
+    git("init", "-q", "--bare", "-b", "main", real, cwd=tmp_path)
+    git("clone", "-q", real, root, cwd=tmp_path)
+    git("checkout", "-q", "-b", "main", cwd=root)
+    (root / "2026-12-28").mkdir()
+    (root / "2026-12-28" / "0950.csv").write_text("theirs")
+    git("add", "-A", cwd=root)
+    git("commit", "-q", "-m", "x", cwd=root)
+    for branch in ("main", *cloud.OUTS.values()):
+        git("push", "-q", "origin", f"HEAD:{branch}", cwd=root)
+    monkeypatch.setattr(cloud, "ROOT", root)
+    monkeypatch.setattr(cloud, "WORK", tmp_path / "work")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@invalid")
+    (tmp_path / "work").mkdir()
+    env = cloud.shadow_setup()
+
+    before = git("for-each-ref", cwd=real)
+    tree = Path(env["GRIDFC_INTRADAY_R3_OUT"])
+    cloud.drop_issued("r3", madrid("2026-12-28T09:50"))
+    assert not (tree / "2026-12-28" / "0950.csv").exists()
+    since = git("rev-parse", "HEAD", cwd=tree)
+    (tree / "2026-12-28").mkdir()
+    (tree / "2026-12-28" / "0950.csv").write_text("ours")
+    git("add", "-A", cwd=tree)
+    git("commit", "-q", "-m", "y", cwd=tree)
+    git("push", "-q", "origin", "HEAD:live/intraday-r3", cwd=tree)
+    assert git("for-each-ref", cwd=real) == before
+    assert cloud.new_files(tree, since) == ["2026-12-28/0950.csv"]
+
+
+def test_run_refuses_to_work_on_a_computer(monkeypatch) -> None:
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GRIDFC_CLOUD_WORK", raising=False)
+    with pytest.raises(SystemExit):
+        cloud.shadow_setup()
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_cron_starts_each_job_at_its_time_in_madrid_all_year(tmp_path: Path) -> None:
+    (tmp_path / "index.mjs").write_text((cloud.ROOT / "cron" / "src" / "index.js").read_text())
+    (tmp_path / "run.mjs").write_text(
+        "import { jobAt } from './index.mjs';\nconst out = [];\n"
+        "for (let t = Date.UTC(2026, 11, 31); t < Date.UTC(2027, 11, 31); t += 36e5)\n"
+        "  for (const m of [10, 20, 42]) { const j = jobAt(t + m * 6e4); if (j) out.push([t + m * 6e4, j]); }\n"
+        "console.log(JSON.stringify(out));\n"
+    )
+    out = subprocess.run(["node", "run.mjs"], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
+    when: dict[str, list[dt.datetime]] = {}
+    for ms, job in json.loads(out):
+        when.setdefault(job, []).append(dt.datetime.fromtimestamp(ms / 1000, cloud.TZ))
+    assert {f"{t:%H:%M}" for t in when["dayahead"]} == {"09:20"} and len(when["dayahead"]) == 365
+    assert {f"{t:%H:%M}" for t in when["midnight"]} == {"23:10"} and len(when["midnight"]) == 365
+    assert {f"{t:%d %H:%M}" for t in when["monthly"]} == {"01 00:10"} and len(when["monthly"]) == 12
+    assert len(when["intraday"]) == 365 * 23 and all(t.minute == 42 and t.hour != 23 for t in when["intraday"])
+    assert set(when) == set(cloud.JOBS)

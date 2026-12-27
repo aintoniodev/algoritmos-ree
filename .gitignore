@@ -13,3 +13,4 @@ live/omie/cron.lock
 live/omie/cron.lock.d/
 # Issued forecasts are read by the next issue and the score: never delete them (the branch live/omie has a copy)
 live/omie/
+.wrangler/
