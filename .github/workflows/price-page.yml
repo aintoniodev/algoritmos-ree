@@ -1,0 +1,35 @@
+name: price-page
+
+# Publishes the data of the public price page on live/web-precio. Reads public branches and OMIE; needs no secret.
+on:
+  schedule:
+    - cron: "35 * * * *" # best effort: GitHub may start it late, and the page shows the time of its data
+  workflow_dispatch:
+  push:
+    branches: [main, feat/omie-price-forecasting]
+    paths: [tools/omie_web.py, .github/workflows/price-page.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: price-page
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GIT_AUTHOR_NAME: github-actions[bot]
+      GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7"
+      # Only the three libraries this script imports: the whole project takes minutes to install.
+      - run: >-
+          uv run --no-project --python 3.12 --with pandas==3.1.2 --with numpy==2.5.5 --with requests==2.34.2
+          python -m tools.omie_web --out precio.json --push

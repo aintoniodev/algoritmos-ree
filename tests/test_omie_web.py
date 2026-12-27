@@ -13,6 +13,7 @@ def _issue(first="2026-12-21", days=7):
     f["time_utc"] = f["time"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     f["combo"], f["combo_lo80"], f["combo_hi80"] = 100.0, 90.0, 110.0
     f["lear"], f["dnn"], f["pick"] = 120.0, 80.0, "2026-12-22"
+    f["omip_weekly"] = 90.0
     return f
 
 
@@ -33,6 +34,8 @@ def test_full_week_scores_error_band_and_pick():
     assert v1["mae"] == pytest.approx(190 / 7, abs=0.01)
     assert v1["en_banda"] == pytest.approx(2 / 7, abs=0.01)
     assert v1["ahorro"] == 11 and v1["captura"] == pytest.approx(11 / 16, abs=0.01)
+    assert w["modelos"]["omip"]["mae_dias"] == [30, 15, 40, 35, 10, 40, 50]
+    assert w["modelos"]["omip"]["error_media"] == pytest.approx(670 / 7 - 90, abs=0.01)
     assert "v3" not in w["modelos"]
     assert ow.summary([w])["modelos"]["v1"]["semanas"] == 1
     assert not ow.summary([w])["concluyente"]

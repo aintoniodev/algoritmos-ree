@@ -1,8 +1,8 @@
 """Build the JSON behind the public price page: every issued week against the prices OMIE has published.
 
 Read-only on forecasts: issues come from the public `live/omie*` branches, prices from OMIE. It needs no local
-archive and no agent, so a timer or a CI job can run it. OMIP settlements are left out on purpose: they are
-third-party data. This is a follow-up; the official score is still `omie.live score` (PREREG-precio.md).
+archive and no agent, so a timer or a CI job can run it. OMIP is one weekly price, so its hourly error is that of
+a flat price. This is a follow-up; the official score is still `omie.live score` (PREREG-precio.md).
 
     uv run --frozen python -m tools.omie_web --out precio.json [--push]
 
@@ -73,6 +73,7 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
     known = y.notna()
     actual = y.groupby(day).mean()
     weekdays = actual[[dt.date.fromisoformat(d).weekday() < 5 for d in actual.index]]
+    omip = pd.Series(float(base["omip_weekly"].iloc[0]), index=base.index)
     models = {}
     for name, (_, folder, col, pick_col, band) in MODELS.items():
         frame = frames.get(folder)
@@ -100,6 +101,17 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
                 m["ahorro"] = _r(saving)
                 m["captura"] = _r(saving / best) if best > 0 else None
         models[name] = m
+    if omip.notna().all():
+        err = (omip - y).abs()
+        models["omip"] = {
+            "media": _r(omip.mean()),
+            "mae": _r(err[known].mean()),
+            "dias": _list(omip.groupby(day).mean()),
+            "mae_dias": _list(err.groupby(day).mean()),
+        }
+    if known.all():
+        for m in models.values():
+            m["error_media"] = _r(abs(m["media"] - y.mean()))
     return {
         "emision": origin,
         "dias": list(actual.index),
@@ -120,10 +132,14 @@ def summary(weeks: list[dict]) -> dict:
     """Mean over complete weeks. Each model carries its own number of weeks: v3 and v4 started later."""
     done = [w for w in weeks if w["completa"]]
     out = {}
-    for name in MODELS:
+    for name in (*MODELS, "omip"):
         ms = [w["modelos"][name] for w in done if name in w["modelos"]]
         if ms:
-            out[name] = {"semanas": len(ms), "mae": _r(np.mean([m["mae"] for m in ms]))}
+            out[name] = {
+                "semanas": len(ms),
+                "mae": _r(np.mean([m["mae"] for m in ms])),
+                "error_media": _r(np.mean([m["error_media"] for m in ms])),
+            }
     return {"semanas": len(done), "minimo": MIN_WEEKS, "concluyente": len(done) >= MIN_WEEKS, "modelos": out}
 
 
