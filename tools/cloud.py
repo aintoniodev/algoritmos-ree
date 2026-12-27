@@ -3,6 +3,7 @@
     uv run python -m tools.cloud seed              on the computer that issues: upload the first copy of the state
     uv run python -m tools.cloud run JOB           on the runner; JOB is dayahead, midnight, intraday or monthly
     uv run python -m tools.cloud run JOB --now     same, without waiting for the issue time (a trial: published under trial/)
+    uv run python -m tools.cloud exec MODULE ...   used by `run`: the job, with its refused and slow requests logged
     uv run python -m tools.cloud compare           what the runner published against what the computer published
 
 SHADOW: for now the runner only shadows the computer.  Its `origin` pushes to a throwaway repository on the runner, so
@@ -18,6 +19,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -151,7 +153,31 @@ def shadow_setup() -> dict[str, str]:
 
 def start(module: list[str], env: dict) -> subprocess.Popen:
     say("start", *module)
-    return subprocess.Popen([sys.executable, "-m", *module], cwd=ROOT, env=env)
+    return subprocess.Popen([sys.executable, "-m", "tools.cloud", "exec", *module], cwd=ROOT, env=env)
+
+
+def exec_module(module: str, args: list[str]) -> None:
+    """Run a job as `python -m` would, and log every request that is refused or slow: the jobs only retry in silence,
+    and the public services may limit an address that many runners share.  Never logs the query or the headers."""
+    import requests
+
+    send = requests.Session.request
+
+    def logged(self, method, url, **kw):
+        t = time.monotonic()
+        what = "no answer"
+        try:
+            r = send(self, method, url, **kw)
+            what = str(r.status_code)
+            return r
+        finally:
+            s = time.monotonic() - t
+            if what != "200" or s > 5:
+                print(f"http {what} in {s:.1f} s: {url.split('?')[0]}", file=sys.stderr, flush=True)
+
+    requests.Session.request = logged
+    sys.argv = [module, *args]
+    runpy.run_module(module, run_name="__main__", alter_sys=True)
 
 
 def finish(jobs: list[subprocess.Popen]) -> bool:
@@ -260,7 +286,10 @@ def run_midnight(env: dict, t: dt.datetime | None) -> bool:
         wait_until(t - dt.timedelta(minutes=30))
     while not finish([start(["gridfc_midnight.live", "--prepare"], env)]) and dt.datetime.now(TZ) < last:
         time.sleep(30)
-    return run_issues(env, t, {"r3": R3, "rich": RICH, "midnight": ["gridfc_midnight.live"]})
+    jobs = {"r3": R3, "rich": RICH, "midnight": ["gridfc_midnight.live"]}
+    if not t:
+        del jobs["midnight"]  # it would wait for the data of 23:50: a trial only prepares it
+    return run_issues(env, t, jobs)
 
 
 def run(job: str, now: bool) -> None:
@@ -353,9 +382,14 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run")
     r.add_argument("job", choices=JOBS)
     r.add_argument("--now", action="store_true")
+    e = sub.add_parser("exec")
+    e.add_argument("module")
+    e.add_argument("args", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     if a.cmd == "run":
         run(a.job, a.now)
+    elif a.cmd == "exec":
+        exec_module(a.module, a.args)
     else:
         {"seed": seed, "compare": compare}[a.cmd]()
 

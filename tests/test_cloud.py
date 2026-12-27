@@ -104,6 +104,26 @@ def test_the_shadow_pushes_nowhere_and_drops_the_issue_of_the_computer(tmp_path:
     assert cloud.new_files(tree, since) == ["2026-12-28/0950.csv"]
 
 
+def test_exec_logs_refused_requests_without_their_query(monkeypatch, capsys, tmp_path: Path) -> None:
+    import sys
+
+    import requests
+
+    class Refused:
+        status_code = 429
+
+    monkeypatch.setattr(requests.Session, "request", lambda *a, **k: Refused())
+    monkeypatch.setattr(sys, "argv", ["x"])
+    (tmp_path / "a_job.py").write_text(
+        "import sys, requests\nrequests.get('https://x.test/a?key=secret')\nprint(sys.argv[1:])\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    cloud.main(["exec", "a_job", "--model", "rich"])
+    out = capsys.readouterr()
+    assert "http 429" in out.err and "https://x.test/a" in out.err and "secret" not in out.err
+    assert out.out == "['--model', 'rich']\n"
+
+
 def test_run_refuses_to_work_on_a_computer(monkeypatch) -> None:
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.delenv("GRIDFC_CLOUD_WORK", raising=False)
