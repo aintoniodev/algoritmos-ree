@@ -2,7 +2,8 @@
 const NAMES = { v1: 'v1 (oficial)', v2: 'v2', v3: 'v3', v4: 'v4', lear: 'LEAR', dnn: 'DNN', omip: 'OMIP' };
 const ORDER = Object.keys(NAMES);
 // [key, name, colour class shared with /demanda]
-const LINES = [['real', 'Precio real', 'real'], ['v1', 'v1 (oficial)', 'morning'], ['v4', 'v4', 'midnight'], ['omip', 'OMIP', 'ree']];
+const LINES = [['real', 'Precio real', 'real'], ['v1', 'v1 (oficial)', 'morning'], ['v4', 'v4', 'midnight'], ['omip', 'OMIP', 'ree'],
+	['v2', 'v2', 'hour_before'], ['v3', 'v3', 'x1'], ['lear', 'LEAR', 'x2'], ['dnn', 'DNN', 'x3']];
 const STALE_HOURS = 6;
 const $ = (id) => document.getElementById(id);
 const tz = { timeZone: 'Europe/Madrid' };
@@ -39,18 +40,28 @@ function lowest(values) {
 	return values.map((v) => (v != null && v === min ? el('td', { className: 'best' }, `✓ ${eur(v)}`) : el('td', {}, eur(v))));
 }
 
+// Lines switched off from the legend; the choice lasts while the page is open.
+const off = new Set(['v2', 'v3', 'lear', 'dnn']);
+function legend(series, ...extra) {
+	$('legend').replaceChildren(...series.map(([k, name, cls = k]) => {
+		const s = svg('svg', { width: 22, height: 4, 'aria-hidden': 'true' });
+		s.append(svg('line', { x1: 1, x2: 21, y1: 2, y2: 2, class: `l ${cls}` }));
+		const b = el('button', { type: 'button', 'aria-pressed': String(!off.has(k)) }, s, name);
+		b.onclick = () => { off.has(k) ? off.delete(k) : off.add(k); chart(); [...$('legend').querySelectorAll('button')].find((e) => e.textContent === name)?.focus(); };
+		return el('li', {}, b);
+	}), ...extra);
+}
+
 function chart() {
 	const w = week(), box = $('chart'), n = w.horas_utc.length;
-	const series = LINES.map(([k, name, cls]) => {
+	const known = LINES.filter(([k]) => (k === 'real' ? w.real.horas.some((v) => v != null) : w.modelos[k]));
+	const series = known.filter(([k]) => !off.has(k)).map(([k, name, cls]) => {
 		const m = k === 'real' ? w.real : w.modelos[k];
 		return m && [name, cls, m.horas ?? Array(n).fill(m.media)];
 	}).filter((s) => s && s[2].some((v) => v != null));
-	const { lo80 = [], hi80 = [] } = w.modelos.v1;
-	$('legend').replaceChildren(...series.map(([name, cls]) => {
-		const s = svg('svg', { width: 18, height: 4, 'aria-hidden': 'true' });
-		s.append(svg('line', { x1: 1, x2: 17, y1: 2, y2: 2, class: `l ${cls}` }));
-		return el('li', {}, s, name);
-	}), ...(lo80.length ? [el('li', { className: 'muted' }, 'Zona clara: banda del 80 % de la v1')] : []));
+	const { lo80 = [], hi80 = [] } = off.has('v1') ? {} : w.modelos.v1;
+	legend(known, ...(lo80.length ? [el('li', { className: 'muted' }, 'Zona clara: banda del 80 % de la v1')] : []));
+	if (!series.length) { box.replaceChildren(el('p', { className: 'muted' }, 'Elige alguna línea en la leyenda.')); return; }
 	const all = [...series.flatMap((s) => s[2]), ...lo80, ...hi80].filter((v) => v != null);
 	const W = box.clientWidth, H = box.clientHeight, left = 44, right = 10, top = 10, bottom = 26;
 	const lo = Math.floor(Math.min(0, ...all) / 50) * 50, hi = Math.ceil(Math.max(...all) / 50) * 50;

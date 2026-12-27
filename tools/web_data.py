@@ -13,10 +13,12 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
 
+from gridfc import esios
 from gridfc import live as day_ahead
 from gridfc.data import TZ
 from gridfc_intraday import live as intraday
@@ -39,7 +41,42 @@ def _column(f: Path, name: str) -> pd.Series:
     return d[name].set_axis(pd.to_datetime(d.index, utc=True))
 
 
-def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series) -> dict:
+def official(today: pd.Timestamp, real: pd.Series, before=day_ahead.ree_d1_before, fetch=esios.fetch) -> pd.Series:
+    """REE's own forecast of the day before (ESIOS 1775) for yesterday, today and tomorrow, on the scale of `real`.
+
+    ESIOS measures about 6 % less demand than apidatos.  Measured hours use the ratio of that very hour, which is how
+    tools.daily_report scores REE; the others, the mean ratio of their local hour over the week `real` covers."""
+    parts = []
+    for k in (-1, 0, 1):
+        try:
+            parts.append(before([(today + pd.DateOffset(days=k)).date()])[0])
+        except RuntimeError as e:  # one day less in the chart, not a page without data
+            print(f"REE's forecast, day {k:+d}: {e}", file=sys.stderr)
+    parts = [p for p in parts if len(p)]
+    if not parts or real.dropna().empty:
+        return pd.Series(dtype=float)
+    d1 = esios.hourly(pd.concat(parts).sort_index())
+    try:
+        measured = esios.hourly(fetch(1293, real.index[0].tz_convert(TZ).date(), today.date()))
+    except RuntimeError as e:
+        print(f"ESIOS demand: {e}", file=sys.stderr)
+        return pd.Series(dtype=float)
+    ratio = (real / measured.reindex(real.index)).dropna()
+    by_hour = ratio.groupby(ratio.index.tz_convert(TZ).hour).mean()
+    usual = pd.Series(d1.index.tz_convert(TZ).hour, index=d1.index).map(by_hour)
+    return d1 * ratio.reindex(d1.index).fillna(usual)
+
+
+def hour_before() -> pd.Series:
+    """What each hour's forecast said one hour ahead."""
+    d = si.on_time(intraday.read_issues(intraday.RICH_OUT))
+    if d.empty:
+        return pd.Series(dtype=float)
+    d = d[d["h"] == 1]
+    return pd.Series(d["intradia_mw"].to_numpy(dtype=float), index=pd.DatetimeIndex(d["target_utc"]))
+
+
+def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series, hour: pd.Series) -> dict:
     """Every hour of the local day `day`; a value that does not exist yet is null."""
     start, end = day.normalize(), (day.normalize() + pd.DateOffset(days=1))
     hours = pd.date_range(start, end, freq="1h", inclusive="left").tz_convert("UTC")
@@ -48,6 +85,7 @@ def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series) -> dict:
         "real": real,
         "morning": _column(day_ahead.LIVE / f"{name}.csv", "gridfc_mw"),
         "midnight": _column(sm.live.OUT / f"{name}.csv", "mid_mw"),
+        "hour_before": hour,
         "ree": ree,
     }
     cols = {k: s[~s.index.duplicated()].reindex(hours) for k, s in cols.items()}
@@ -72,15 +110,15 @@ def next_hours(now: pd.Timestamp) -> dict | None:
 
 def build(now: pd.Timestamp) -> dict:
     today = now.normalize()
-    r5 = si.fetch((today - pd.DateOffset(days=1)).date(), today.date())
+    r5 = si.fetch((today - pd.DateOffset(days=7)).date(), today.date())
     real = si.hourly_real(r5)
-    ree = r5["Prevista"].groupby(r5.index.floor("1h")).mean() if "Prevista" in r5 else pd.Series(dtype=float)
+    ree, hour = official(today, real), hour_before()
     raw = r5["Real"].dropna()
     f = daily_report.OUT / "summary.json"
     return {
         "updated": now.isoformat(timespec="seconds"),
         "now": {"at": raw.index[-1].tz_convert(TZ).isoformat(), "mw": _num(raw.iloc[-1])} if len(raw) else None,
-        "days": [day_rows(today + pd.DateOffset(days=k), real, ree) for k in (-1, 0, 1)],
+        "days": [day_rows(today + pd.DateOffset(days=k), real, ree, hour) for k in (-1, 0, 1)],
         "next": next_hours(now),
         "scores": json.loads(f.read_text()) if f.exists() else None,
     }

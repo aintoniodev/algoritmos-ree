@@ -193,7 +193,7 @@ def score_intraday(model: str) -> tuple[Product, pd.DataFrame]:
         return p, pd.DataFrame()
     first, last = (t.tz_convert(TZ).date() for t in (d["target_utc"].min(), d["target_utc"].max()))
     d = d.assign(y=d["target_utc"].map(si.hourly_real(si.fetch(first, last))))
-    d = d.dropna(subset=["y", "intradia_mw", rival.column])
+    d = d.dropna(subset=["y", "intradia_mw"])  # REE stopped publishing its Prevista on 2026-12-25: ours still counts
     ae = pd.DataFrame(
         {
             "h": d["h"],
@@ -209,7 +209,10 @@ def score_intraday(model: str) -> tuple[Product, pd.DataFrame]:
     p.issued, p.on_time = raw["tau"].nunique(), raw[raw["on_time"]]["tau"].nunique()
     if model == "r3":
         p.notes.append(f"En ensayo hasta el {spanish(si.live_r3.R3_START)}.")
-    return p, ae.groupby("h")[["gridfc", p.rival]].mean()
+    lost = p.days[p.rival].isna().sum()
+    if lost:
+        p.notes.append(f"{p.rival} no ha publicado su previsión en {lost} de estos días: esos no se comparan.")
+    return p, ae.dropna(subset=[p.rival]).groupby("h")[["gridfc", p.rival]].mean()
 
 
 # ------------------------------------------------------------------ the computer
