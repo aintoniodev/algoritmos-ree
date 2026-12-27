@@ -1,0 +1,37 @@
+{
+  "origin": "2026-12-27",
+  "created_at": "2026-12-27T08:47:11.219786+00:00",
+  "v1_inputs_sha256": "53bbdff20bf71328589690853c02ab1c7a973daf9d28b2c8f21fb34a655bdace",
+  "v4_inputs_sha256": {
+    "ecmwf_ifs025.parquet": "ec9a95941e45788ca6704159906c0301ea0c647610efa328f463c3b8ea5480f5",
+    "ecmwf_ifs025_hub.parquet": "5d8d46514a28216854ef66991a19e329be1fdc1261d3ebfca2b4affacb3652dc",
+    "gem_seamless.parquet": "f5fd1e5803a923ee61d89042a81275af36ae5430b27c77d0d3a338c2fb581134",
+    "gem_seamless_hub.parquet": "6da8579d24e8cf17b431be64393f3ddad61f741c2473a18326ff0ca60e689faf",
+    "generation.parquet": "fd0d15b1dfd41f45da539e538d1795e2ea243f2b0674998002f3ede50615ab17",
+    "icon_seamless.parquet": "f02acbd3152ed15e3eec8feb92dd8ff33ac1c148d28bd4bd798d80f4a58ad3bc",
+    "icon_seamless_hub.parquet": "2e8e11e88ae826c8091d09b9a11b63026e87b33ab0c0df573ff349b15a69a3e0",
+    "ecmwf_run": "cf2278e00a52d60c8e9a7defae4537fd822b7312fc126c59feec65c8d2732411"
+  },
+  "code_sha256": {
+    "omie_v3/__init__.py": "b8516f5e0cc252074149fd3b181a6b4c10fd102368bd094c62ce2a579043898f",
+    "omie_v3/evaluate.py": "d28b5fc38c9a30233deaa1743543fc235c4082fb1df9deacb669f5866fd633c9",
+    "omie_v3/fast.py": "5d321039acd331c1bd552a6a07987805d1ce81a8516fb048625faddd61ee5dc1",
+    "omie_v3/gram.py": "e6a450f1a38a4e27ac3818d2c55035a178df5f055228f6fcb3eaa09104727326",
+    "omie_v3/lab.py": "f450bf0ad7d8e9c0cc5dc1705e8ba6f7d4822988533e7c8c1c7b650662a409ef",
+    "omie_v3/live.py": "83bbc88ef793e3bfcf453e9084bac99eac986be58bc4043dcecf45fad6bcee21",
+    "omie_v3/shard.py": "6a7805ff144abb9f92396fef56a43fa5ce8e54f921314681f6668240be3604e3",
+    "omie_v3/v3.py": "a5324813014b49f44971b133192e11580901a3c54568560891b04988606a9329",
+    "omie_v3/week.py": "2b7427ff5b3e51ea44b06118d033e0fac94ed5815c20406794273849ebe5429d",
+    "omie_v4/evaluate.py": "8fa17b69cf7146a40805ba3cab68ad19ccc9521e3b7d4cfa233128f9d5666c28",
+    "omie_v4/feats.py": "ec4ec4b5d250a676fb9efab9be784b4b7ddd96c53607ee3be726554a4e220686",
+    "omie_v4/gen.py": "19dd40cbff0ecfc2669aa1f979aee4835ef4bd36c277c3def9042be94636dc31",
+    "omie_v4/inputs.py": "490fb33a22ace3f577c805f079cfb9e3287ca5f2bb0fd2beaf719dcbf6bf9951",
+    "omie_v4/judge.py": "9f93428aeb63808b75f42db825aa61be3ea1f678f22041acb79a8697051d5d08",
+    "omie_v4/live.py": "b8495fd5c4bd47124c763696c5248be2724502f2cf3e65e2b386d5ddc06e6008",
+    "omie_v4/nwp.py": "584f484dc0ad0423d2f1ea4716806d0552fa285d7daf9dec0e4dcb259970466d",
+    "omie_v4/oracle.py": "64abfd7d6d77fd14ddf1358c61d5ec3c61f0e2b1702e5ff0b9047a7cf00b18d7",
+    "omie_v4/runs.py": "7c5a7a70637de4dad282c2b5968ebb249e9a255d7290c91762fa4a58450076fe",
+    "omie_v4/shard.py": "f4e1b8a5672e374b1f59a8e7fe0ea104697eabdd4bfc4a0166bd20123e39d21f",
+    "omie_v4/v4.py": "74a4ca8e0254d7063f37c8bde6a25fa0d940fb4a2a9227f109abb55b6e3b41a7"
+  }
+}
