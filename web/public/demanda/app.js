@@ -111,7 +111,7 @@ function scores() {
 	})));
 	const v = list.find((p) => p.key === 'vispera');
 	if (v?.by_day.length) {
-		$('days').replaceChildren(el('h3', {}, 'La de las 09:50, día a día'), el('div', { className: 'scroll' }, table(['Día', 'Error', 'Error de Red Eléctrica'], [...v.by_day].reverse().slice(0, 30).map((r) => [short(r.day), mw(r.gridfc), mw(r['REE D+1'])]))));
+		$('days').replaceChildren(el('h3', {}, 'La de las 09:50, día a día: error de cada previsión'), el('div', { className: 'scroll' }, table(['Día', 'La nuestra', 'Red Eléctrica', 'OpenSTEF', 'Nuestro modelo anterior'], [...v.by_day].reverse().slice(0, 30).map((r) => [short(r.day), mw(r.gridfc), mw(r['REE D+1']), mw(r.OpenSTEF), mw(r['modelo anterior'])]))));
 		$('notes').replaceChildren(...v.notes.map((t) => el('p', {}, t)));
 	}
 	$('review').textContent = `Cada ${s.every} días se revisa si se comporta como en las pruebas con años anteriores.`;
