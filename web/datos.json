@@ -1,0 +1,883 @@
+{
+ "updated": "2026-12-27T15:55:26+01:00",
+ "now": {
+  "at": "2026-12-27T15:45:00+01:00",
+  "mw": 31446
+ },
+ "days": [
+  {
+   "day": "2026-12-26",
+   "hours": [
+    {
+     "hour": "00:00",
+     "real": 24381,
+     "morning": 24126,
+     "midnight": 24624,
+     "hour_before": 24475,
+     "ree": 24316
+    },
+    {
+     "hour": "01:00",
+     "real": 22461,
+     "morning": 22421,
+     "midnight": 22754,
+     "hour_before": 22626,
+     "ree": 22646
+    },
+    {
+     "hour": "02:00",
+     "real": 21216,
+     "morning": 21148,
+     "midnight": 21392,
+     "hour_before": 21224,
+     "ree": 21320
+    },
+    {
+     "hour": "03:00",
+     "real": 20529,
+     "morning": 20480,
+     "midnight": 20772,
+     "hour_before": 20535,
+     "ree": 20522
+    },
+    {
+     "hour": "04:00",
+     "real": 20282,
+     "morning": 20176,
+     "midnight": 20405,
+     "hour_before": 20266,
+     "ree": 20325
+    },
+    {
+     "hour": "05:00",
+     "real": 20449,
+     "morning": 20453,
+     "midnight": 20698,
+     "hour_before": 20462,
+     "ree": 20557
+    },
+    {
+     "hour": "06:00",
+     "real": 21532,
+     "morning": 21554,
+     "midnight": 21906,
+     "hour_before": 21524,
+     "ree": 21538
+    },
+    {
+     "hour": "07:00",
+     "real": 23274,
+     "morning": 23104,
+     "midnight": 23557,
+     "hour_before": 23126,
+     "ree": 22963
+    },
+    {
+     "hour": "08:00",
+     "real": 25079,
+     "morning": 24716,
+     "midnight": 25266,
+     "hour_before": 24957,
+     "ree": 24749
+    },
+    {
+     "hour": "09:00",
+     "real": 28066,
+     "morning": 27603,
+     "midnight": 28115,
+     "hour_before": 27937,
+     "ree": 27795
+    },
+    {
+     "hour": "10:00",
+     "real": 30959,
+     "morning": 30558,
+     "midnight": 31196,
+     "hour_before": 30991,
+     "ree": 30389
+    },
+    {
+     "hour": "11:00",
+     "real": 31709,
+     "morning": 31241,
+     "midnight": 31954,
+     "hour_before": 31599,
+     "ree": 30879
+    },
+    {
+     "hour": "12:00",
+     "real": 31318,
+     "morning": 30794,
+     "midnight": 31481,
+     "hour_before": 31574,
+     "ree": 30554
+    },
+    {
+     "hour": "13:00",
+     "real": 31497,
+     "morning": 31146,
+     "midnight": 31732,
+     "hour_before": 31632,
+     "ree": 30857
+    },
+    {
+     "hour": "14:00",
+     "real": 31703,
+     "morning": 31541,
+     "midnight": 31975,
+     "hour_before": 31635,
+     "ree": 30970
+    },
+    {
+     "hour": "15:00",
+     "real": 31054,
+     "morning": 30780,
+     "midnight": 31125,
+     "hour_before": 30756,
+     "ree": 30262
+    },
+    {
+     "hour": "16:00",
+     "real": 30079,
+     "morning": 29631,
+     "midnight": 29893,
+     "hour_before": 30076,
+     "ree": 29275
+    },
+    {
+     "hour": "17:00",
+     "real": 29400,
+     "morning": 29015,
+     "midnight": 29303,
+     "hour_before": 29491,
+     "ree": 28888
+    },
+    {
+     "hour": "18:00",
+     "real": 30670,
+     "morning": 30509,
+     "midnight": 30778,
+     "hour_before": 30762,
+     "ree": 29992
+    },
+    {
+     "hour": "19:00",
+     "real": 31607,
+     "morning": 31192,
+     "midnight": 31671,
+     "hour_before": 31452,
+     "ree": 30727
+    },
+    {
+     "hour": "20:00",
+     "real": 32362,
+     "morning": 31962,
+     "midnight": 32457,
+     "hour_before": 32399,
+     "ree": 31363
+    },
+    {
+     "hour": "21:00",
+     "real": 32373,
+     "morning": 31937,
+     "midnight": 32458,
+     "hour_before": 32450,
+     "ree": 31110
+    },
+    {
+     "hour": "22:00",
+     "real": 30540,
+     "morning": 29994,
+     "midnight": 30383,
+     "hour_before": 30357,
+     "ree": 29439
+    },
+    {
+     "hour": "23:00",
+     "real": 28146,
+     "morning": 27513,
+     "midnight": 27836,
+     "hour_before": 27954,
+     "ree": 27174
+    }
+   ]
+  },
+  {
+   "day": "2026-12-27",
+   "hours": [
+    {
+     "hour": "00:00",
+     "real": 25966,
+     "morning": 25592,
+     "midnight": 25808,
+     "hour_before": 25843,
+     "ree": 25215
+    },
+    {
+     "hour": "01:00",
+     "real": 24060,
+     "morning": 23562,
+     "midnight": 23744,
+     "hour_before": 23876,
+     "ree": 23172
+    },
+    {
+     "hour": "02:00",
+     "real": 22686,
+     "morning": 22107,
+     "midnight": 22232,
+     "hour_before": 22556,
+     "ree": 21831
+    },
+    {
+     "hour": "03:00",
+     "real": 21722,
+     "morning": 21266,
+     "midnight": 21423,
+     "hour_before": 21818,
+     "ree": 21061
+    },
+    {
+     "hour": "04:00",
+     "real": 21404,
+     "morning": 20954,
+     "midnight": 21015,
+     "hour_before": 21330,
+     "ree": 20656
+    },
+    {
+     "hour": "05:00",
+     "real": 21420,
+     "morning": 21006,
+     "midnight": 21030,
+     "hour_before": 21423,
+     "ree": 20652
+    },
+    {
+     "hour": "06:00",
+     "real": 22063,
+     "morning": 21607,
+     "midnight": 21594,
+     "hour_before": 21959,
+     "ree": 21157
+    },
+    {
+     "hour": "07:00",
+     "real": 23139,
+     "morning": 22575,
+     "midnight": 22681,
+     "hour_before": 23194,
+     "ree": 22334
+    },
+    {
+     "hour": "08:00",
+     "real": 24412,
+     "morning": 23868,
+     "midnight": 23997,
+     "hour_before": 24518,
+     "ree": 23799
+    },
+    {
+     "hour": "09:00",
+     "real": 26815,
+     "morning": 26348,
+     "midnight": 26460,
+     "hour_before": 26863,
+     "ree": 26628
+    },
+    {
+     "hour": "10:00",
+     "real": 29828,
+     "morning": 29239,
+     "midnight": 29362,
+     "hour_before": 29610,
+     "ree": 29373
+    },
+    {
+     "hour": "11:00",
+     "real": 31266,
+     "morning": 30578,
+     "midnight": 30659,
+     "hour_before": 31016,
+     "ree": 30297
+    },
+    {
+     "hour": "12:00",
+     "real": 31646,
+     "morning": 30852,
+     "midnight": 30932,
+     "hour_before": 31740,
+     "ree": 30316
+    },
+    {
+     "hour": "13:00",
+     "real": 32173,
+     "morning": 31651,
+     "midnight": 31715,
+     "hour_before": 32538,
+     "ree": 30914
+    },
+    {
+     "hour": "14:00",
+     "real": 32613,
+     "morning": 32408,
+     "midnight": 32467,
+     "hour_before": 32651,
+     "ree": 31198
+    },
+    {
+     "hour": "15:00",
+     "real": null,
+     "morning": 31320,
+     "midnight": 31436,
+     "hour_before": 31562,
+     "ree": 30318
+    },
+    {
+     "hour": "16:00",
+     "real": null,
+     "morning": 30041,
+     "midnight": 30190,
+     "hour_before": 30654,
+     "ree": 29327
+    },
+    {
+     "hour": "17:00",
+     "real": null,
+     "morning": 29599,
+     "midnight": 29742,
+     "hour_before": null,
+     "ree": 28941
+    },
+    {
+     "hour": "18:00",
+     "real": null,
+     "morning": 31076,
+     "midnight": 31171,
+     "hour_before": null,
+     "ree": 30346
+    },
+    {
+     "hour": "19:00",
+     "real": null,
+     "morning": 32288,
+     "midnight": 32426,
+     "hour_before": null,
+     "ree": 31362
+    },
+    {
+     "hour": "20:00",
+     "real": null,
+     "morning": 33431,
+     "midnight": 33562,
+     "hour_before": null,
+     "ree": 32155
+    },
+    {
+     "hour": "21:00",
+     "real": null,
+     "morning": 33148,
+     "midnight": 33276,
+     "hour_before": null,
+     "ree": 32028
+    },
+    {
+     "hour": "22:00",
+     "real": null,
+     "morning": 31028,
+     "midnight": 31185,
+     "hour_before": null,
+     "ree": 30229
+    },
+    {
+     "hour": "23:00",
+     "real": null,
+     "morning": 28164,
+     "midnight": 28305,
+     "hour_before": null,
+     "ree": 27497
+    }
+   ]
+  },
+  {
+   "day": "2026-12-28",
+   "hours": [
+    {
+     "hour": "00:00",
+     "real": null,
+     "morning": 25840,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 25474
+    },
+    {
+     "hour": "01:00",
+     "real": null,
+     "morning": 23789,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 23391
+    },
+    {
+     "hour": "02:00",
+     "real": null,
+     "morning": 22552,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 22306
+    },
+    {
+     "hour": "03:00",
+     "real": null,
+     "morning": 21973,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 21788
+    },
+    {
+     "hour": "04:00",
+     "real": null,
+     "morning": 21862,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 21719
+    },
+    {
+     "hour": "05:00",
+     "real": null,
+     "morning": 22623,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 22490
+    },
+    {
+     "hour": "06:00",
+     "real": null,
+     "morning": 25465,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 25381
+    },
+    {
+     "hour": "07:00",
+     "real": null,
+     "morning": 29242,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 29541
+    },
+    {
+     "hour": "08:00",
+     "real": null,
+     "morning": 32543,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 32465
+    },
+    {
+     "hour": "09:00",
+     "real": null,
+     "morning": 34919,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 34514
+    },
+    {
+     "hour": "10:00",
+     "real": null,
+     "morning": 36844,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35906
+    },
+    {
+     "hour": "11:00",
+     "real": null,
+     "morning": 36984,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 36211
+    },
+    {
+     "hour": "12:00",
+     "real": null,
+     "morning": 36501,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35764
+    },
+    {
+     "hour": "13:00",
+     "real": null,
+     "morning": 36615,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35952
+    },
+    {
+     "hour": "14:00",
+     "real": null,
+     "morning": 36691,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 36054
+    },
+    {
+     "hour": "15:00",
+     "real": null,
+     "morning": 36139,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35543
+    },
+    {
+     "hour": "16:00",
+     "real": null,
+     "morning": 35275,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 34718
+    },
+    {
+     "hour": "17:00",
+     "real": null,
+     "morning": 34782,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 34060
+    },
+    {
+     "hour": "18:00",
+     "real": null,
+     "morning": 35584,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35246
+    },
+    {
+     "hour": "19:00",
+     "real": null,
+     "morning": 36396,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35734
+    },
+    {
+     "hour": "20:00",
+     "real": null,
+     "morning": 37176,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 36202
+    },
+    {
+     "hour": "21:00",
+     "real": null,
+     "morning": 36732,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 35377
+    },
+    {
+     "hour": "22:00",
+     "real": null,
+     "morning": 33669,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 32514
+    },
+    {
+     "hour": "23:00",
+     "real": null,
+     "morning": 30226,
+     "midnight": null,
+     "hour_before": null,
+     "ree": 29044
+    }
+   ]
+  }
+ ],
+ "next": {
+  "issued": "2026-12-27T15:50:00+01:00",
+  "hours": [
+   {
+    "hour": "16:00",
+    "mw": 30654
+   },
+   {
+    "hour": "17:00",
+    "mw": 30160
+   },
+   {
+    "hour": "18:00",
+    "mw": 31546
+   },
+   {
+    "hour": "19:00",
+    "mw": 32779
+   },
+   {
+    "hour": "20:00",
+    "mw": 33868
+   },
+   {
+    "hour": "21:00",
+    "mw": 33582
+   }
+  ]
+ },
+ "scores": {
+  "scored_at": "2026-12-27T15:04:21+01:00",
+  "every": 7,
+  "products": [
+   {
+    "key": "vispera",
+    "title": "Previsión de las 09:50",
+    "rival": "REE D+1",
+    "days": 2,
+    "error": 297.8,
+    "rival_error": 584.2,
+    "state": "pronto",
+    "why": "2 de 7 días para la primera revisión",
+    "on_time": 2,
+    "issued": 4,
+    "next_review": 7,
+    "notes": [
+     "Incluye el 24 de diciembre, emitido 84 s tarde. Sin él, que es la cuenta publicada: aún muy pocos días.",
+     "Fuera de la cuenta por emitirse tarde: 25 de diciembre."
+    ],
+    "by_day": [
+     {
+      "day": "2026-12-24",
+      "gridfc": 297.8,
+      "OpenSTEF": 1320.5,
+      "modelo anterior": 299.4,
+      "REE D+1": 646.3
+     },
+     {
+      "day": "2026-12-26",
+      "gridfc": 297.8,
+      "OpenSTEF": 1416.7,
+      "modelo anterior": 353.5,
+      "REE D+1": 522.0
+     }
+    ],
+    "by_horizon": []
+   },
+   {
+    "key": "medianoche",
+    "title": "Previsión de medianoche",
+    "rival": "la de las 09:50",
+    "days": 2,
+    "error": 306.2,
+    "rival_error": 338.2,
+    "state": "pronto",
+    "why": "2 de 7 días para la primera revisión",
+    "on_time": 3,
+    "issued": 3,
+    "next_review": 7,
+    "notes": [
+     "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
+    ],
+    "by_day": [
+     {
+      "day": "2026-12-25",
+      "gridfc": 423.0,
+      "la de las 09:50": 378.6
+     },
+     {
+      "day": "2026-12-26",
+      "gridfc": 189.3,
+      "la de las 09:50": 297.8
+     }
+    ],
+    "by_horizon": []
+   },
+   {
+    "key": "rich",
+    "title": "Intradía rich, a 1 hora",
+    "rival": "REE",
+    "days": 4,
+    "error": 131.2,
+    "rival_error": 290.1,
+    "state": "pronto",
+    "why": "6 de 7 días para la primera revisión",
+    "on_time": 119,
+    "issued": 120,
+    "next_review": 7,
+    "notes": [
+     "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
+    ],
+    "by_day": [
+     {
+      "day": "2026-12-22",
+      "gridfc": 131.9,
+      "REE": 197.4
+     },
+     {
+      "day": "2026-12-23",
+      "gridfc": 142.5,
+      "REE": 370.2
+     },
+     {
+      "day": "2026-12-24",
+      "gridfc": 119.1,
+      "REE": 378.7
+     },
+     {
+      "day": "2026-12-25",
+      "gridfc": 131.3,
+      "REE": 214.1
+     },
+     {
+      "day": "2026-12-26",
+      "gridfc": 102.8,
+      "REE": null
+     },
+     {
+      "day": "2026-12-27",
+      "gridfc": 126.2,
+      "REE": null
+     }
+    ],
+    "by_horizon": [
+     {
+      "h": 1,
+      "gridfc": 130.0,
+      "rival": 296.1
+     },
+     {
+      "h": 2,
+      "gridfc": 185.0,
+      "rival": 333.0
+     },
+     {
+      "h": 3,
+      "gridfc": 245.0,
+      "rival": 373.7
+     },
+     {
+      "h": 4,
+      "gridfc": 279.7,
+      "rival": 387.5
+     },
+     {
+      "h": 5,
+      "gridfc": 299.7,
+      "rival": 411.4
+     },
+     {
+      "h": 6,
+      "gridfc": 314.3,
+      "rival": 439.5
+     }
+    ]
+   },
+   {
+    "key": "r3",
+    "title": "Intradía r3, a 1 hora",
+    "rival": "rich",
+    "days": 11,
+    "error": 136.0,
+    "rival_error": 129.7,
+    "state": "vigilar",
+    "why": "va 6 MW peor que rich",
+    "on_time": 238,
+    "issued": 240,
+    "next_review": 14,
+    "notes": [
+     "En ensayo hasta el 1 de enero."
+    ],
+    "by_day": [
+     {
+      "day": "2026-12-17",
+      "gridfc": 121.8,
+      "rich": 120.7
+     },
+     {
+      "day": "2026-12-18",
+      "gridfc": 151.2,
+      "rich": 142.5
+     },
+     {
+      "day": "2026-12-19",
+      "gridfc": 116.7,
+      "rich": 133.2
+     },
+     {
+      "day": "2026-12-20",
+      "gridfc": 147.0,
+      "rich": 134.4
+     },
+     {
+      "day": "2026-12-21",
+      "gridfc": 146.4,
+      "rich": 142.5
+     },
+     {
+      "day": "2026-12-22",
+      "gridfc": 125.1,
+      "rich": 131.9
+     },
+     {
+      "day": "2026-12-23",
+      "gridfc": 128.9,
+      "rich": 142.5
+     },
+     {
+      "day": "2026-12-24",
+      "gridfc": 176.0,
+      "rich": 119.1
+     },
+     {
+      "day": "2026-12-25",
+      "gridfc": 179.9,
+      "rich": 131.3
+     },
+     {
+      "day": "2026-12-26",
+      "gridfc": 98.1,
+      "rich": 102.8
+     },
+     {
+      "day": "2026-12-27",
+      "gridfc": 104.7,
+      "rich": 126.2
+     }
+    ],
+    "by_horizon": [
+     {
+      "h": 1,
+      "gridfc": 136.9,
+      "rival": 129.6
+     },
+     {
+      "h": 2,
+      "gridfc": 205.5,
+      "rival": 187.2
+     },
+     {
+      "h": 3,
+      "gridfc": 228.9,
+      "rival": 226.2
+     },
+     {
+      "h": 4,
+      "gridfc": 247.6,
+      "rival": 241.8
+     },
+     {
+      "h": 5,
+      "gridfc": 262.3,
+      "rival": 255.2
+     },
+     {
+      "h": 6,
+      "gridfc": 275.3,
+      "rival": 259.1
+     }
+    ]
+   }
+  ]
+ }
+}
