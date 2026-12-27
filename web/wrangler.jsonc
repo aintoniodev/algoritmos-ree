@@ -14,6 +14,8 @@
   },
   "routes": [
     { "pattern": "aintonio.dev/demanda", "zone_name": "aintonio.dev" },
-    { "pattern": "aintonio.dev/demanda/*", "zone_name": "aintonio.dev" }
+    { "pattern": "aintonio.dev/demanda/*", "zone_name": "aintonio.dev" },
+    { "pattern": "aintonio.dev/precio", "zone_name": "aintonio.dev" },
+    { "pattern": "aintonio.dev/precio/*", "zone_name": "aintonio.dev" }
   ]
 }

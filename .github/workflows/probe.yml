@@ -12,7 +12,7 @@ jobs:
       - run: |
           nproc; free -g | head -2
           p() { printf '%s ' "$1"; curl -sS -m 40 -A gridfc-research/0.1 -o /tmp/o -w '%{http_code} %{size_download}B %{time_total}s ' "$2" || true; head -c 90 /tmp/o | tr '\n' ' '; echo; }
-          p REE "https://apidatos.ree.es/es/datos/demanda/demanda-tiempo-real?start_date=2026-12-26T00:00&end_date=2026-12-26T23:59&time_trunc=hour&geo_limit=peninsular&geo_trunc=electric_system&geo_ids=8741"
+          p REE "https://apidatos.ree.es/es/datos/demanda/demanda-tiempo-real?start_date=2026-12-26T00:00&end_date=2026-12-26T23:59&time_trunc=hour&geo_limit=peninsular"
           p OMIE "https://www.omie.es/es/file-download?parents=marginalpdbc&filename=marginalpdbc_20261227.1"
           p OMIP "https://www.omip.pt/en/dados-mercado?date=2026-12-23&product=EL&zone=ES&instrument=FTB"
           p OM_PREV "https://previous-runs-api.open-meteo.com/v1/forecast?latitude=40.4&longitude=-3.7&hourly=temperature_2m_previous_day2&past_days=2"
