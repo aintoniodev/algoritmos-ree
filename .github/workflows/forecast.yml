@@ -7,7 +7,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [intraday, dayahead, midnight, monthly]
+        options: [intraday, dayahead, midnight, monthly, snap, web, report]
         required: true
       now:
         description: Do not wait for the issue time (a trial)
@@ -15,7 +15,7 @@ on:
         default: false
 
 permissions:
-  contents: write # the branch live/cloud and the draft release with the state
+  contents: write # the branch live/cloud (the real ones when CLOUD_LIVE is 1) and the draft release with the state
 
 concurrency:
   group: forecast-${{ inputs.job }}
@@ -42,3 +42,4 @@ jobs:
       - run: uv run --frozen python -m tools.cloud run ${{ inputs.job }} ${{ inputs.now && '--now' || '' }}
         env:
           ESIOS_TOKEN: ${{ secrets.ESIOS_TOKEN }}
+          GRIDFC_CLOUD_LIVE: ${{ vars.CLOUD_LIVE }}

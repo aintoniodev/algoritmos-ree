@@ -189,4 +189,49 @@ def test_the_cron_starts_each_job_at_its_time_in_madrid_all_year(tmp_path: Path)
     assert {f"{t:%H:%M}" for t in when["midnight"]} == {"23:10"} and len(when["midnight"]) == 365
     assert {f"{t:%d %H:%M}" for t in when["monthly"]} == {"01 00:10"} and len(when["monthly"]) == 12
     assert len(when["intraday"]) == 365 * 23 and all(t.minute == 42 and t.hour != 23 for t in when["intraday"])
+    snaps = [cloud.snap_time(t + dt.timedelta(minutes=1)) for t in when["snap"]]
+    assert {t.minute for t in snaps if t.hour != 9} == {7, 22, 37, 52}
+    assert {f"{t:%M}" for t in snaps if t.hour == 9} == {"07", "22", "37", "45", "52"} and len(snaps) == 365 * 97
+    assert len(when["web"]) == 365 * 24 and {f"{t:%H:%M}" for t in when["report"]} == {"10:15", "20:15"}
     assert set(when) == set(cloud.JOBS)
+
+
+def test_live_publishes_on_the_real_branches_and_never_replaces_a_forecast(monkeypatch, tmp_path: Path) -> None:
+    real = tmp_path / "real.git"
+    git("init", "-q", "--bare", real, cwd=tmp_path)
+    seed = tmp_path / "seed"
+    git("clone", "-q", real, seed, cwd=tmp_path)
+    (seed / "live").mkdir()
+    (seed / "live" / "2026-12-28.csv").write_text("issued")
+    git("add", "-A", cwd=seed)
+    git("commit", "-q", "-m", "x", cwd=seed)
+    for b in ("main", "live/web", "live/cloud"):
+        git("push", "-q", "origin", f"HEAD:refs/heads/{b}", cwd=seed)
+    run = cloud.sh
+
+    def local(*cmd, **kw):
+        return run(*(real if str(c).startswith("https://github.com/") else c for c in cmd), **kw)
+
+    monkeypatch.setattr(cloud, "sh", local)
+    monkeypatch.setattr(cloud, "WORK", tmp_path)
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@invalid")
+    new = tmp_path / "new"
+    new.write_text("cloud")
+    show = lambda ref: git("show", ref, cwd=real)  # noqa: E731
+
+    monkeypatch.delenv("GRIDFC_CLOUD_LIVE", raising=False)
+    cloud.publish("dayahead", [(new, "dayahead/2026-12-29.csv")])
+    assert show("live/cloud:dayahead/2026-12-29.csv") == "cloud"
+    monkeypatch.setenv("GRIDFC_CLOUD_LIVE", "1")
+    before = git("rev-parse", "main", cwd=real)
+    cloud.publish("dayahead", [(new, "dayahead/2026-12-28.csv")])
+    cloud.publish("dayahead", [(new, "trial/dayahead/2026-12-29.csv")])
+    assert git("rev-parse", "main", cwd=real) == before and show("main:live/2026-12-28.csv") == "issued"
+    cloud.publish("dayahead", [(new, "dayahead/2026-12-29.csv"), (new, "dayahead/series/2026-12-29.csv")])
+    assert show("main:live/series/2026-12-29.csv") == "cloud"
+    for text in ("one", "two"):
+        new.write_text(text)
+        cloud.publish("web", [(new, "web/datos.json")])
+        assert show("live/web:datos.json") == text
