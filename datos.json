@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-28T08:57:03+01:00",
+ "updated": "2026-12-28T09:57:02+01:00",
  "now": {
-  "at": "2026-12-28T08:45:00+01:00",
-  "mw": 32078
+  "at": "2026-12-28T09:45:00+01:00",
+  "mw": 34547
  },
  "days": [
   {
@@ -271,11 +271,11 @@
     },
     {
      "hour": "08:00",
-     "real": null,
+     "real": 31424,
      "morning": 32543,
      "midnight": 32178,
      "hour_before": 31548,
-     "ree": 32463
+     "ree": 32441
     },
     {
      "hour": "09:00",
@@ -290,7 +290,7 @@
      "real": null,
      "morning": 36844,
      "midnight": 36644,
-     "hour_before": null,
+     "hour_before": 35761,
      "ree": 35904
     },
     {
@@ -405,7 +405,7 @@
     {
      "hour": "00:00",
      "real": null,
-     "morning": null,
+     "morning": 27410,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -413,7 +413,7 @@
     {
      "hour": "01:00",
      "real": null,
-     "morning": null,
+     "morning": 25265,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -421,7 +421,7 @@
     {
      "hour": "02:00",
      "real": null,
-     "morning": null,
+     "morning": 23866,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -429,7 +429,7 @@
     {
      "hour": "03:00",
      "real": null,
-     "morning": null,
+     "morning": 23187,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -437,7 +437,7 @@
     {
      "hour": "04:00",
      "real": null,
-     "morning": null,
+     "morning": 23015,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -445,7 +445,7 @@
     {
      "hour": "05:00",
      "real": null,
-     "morning": null,
+     "morning": 23559,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -453,7 +453,7 @@
     {
      "hour": "06:00",
      "real": null,
-     "morning": null,
+     "morning": 25805,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -461,7 +461,7 @@
     {
      "hour": "07:00",
      "real": null,
-     "morning": null,
+     "morning": 29064,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -469,7 +469,7 @@
     {
      "hour": "08:00",
      "real": null,
-     "morning": null,
+     "morning": 31981,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -477,7 +477,7 @@
     {
      "hour": "09:00",
      "real": null,
-     "morning": null,
+     "morning": 34427,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -485,7 +485,7 @@
     {
      "hour": "10:00",
      "real": null,
-     "morning": null,
+     "morning": 36211,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -493,7 +493,7 @@
     {
      "hour": "11:00",
      "real": null,
-     "morning": null,
+     "morning": 36454,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -501,7 +501,7 @@
     {
      "hour": "12:00",
      "real": null,
-     "morning": null,
+     "morning": 36080,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -509,7 +509,7 @@
     {
      "hour": "13:00",
      "real": null,
-     "morning": null,
+     "morning": 36278,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -517,7 +517,7 @@
     {
      "hour": "14:00",
      "real": null,
-     "morning": null,
+     "morning": 36314,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -525,7 +525,7 @@
     {
      "hour": "15:00",
      "real": null,
-     "morning": null,
+     "morning": 35669,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -533,7 +533,7 @@
     {
      "hour": "16:00",
      "real": null,
-     "morning": null,
+     "morning": 34678,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -541,7 +541,7 @@
     {
      "hour": "17:00",
      "real": null,
-     "morning": null,
+     "morning": 34154,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -549,7 +549,7 @@
     {
      "hour": "18:00",
      "real": null,
-     "morning": null,
+     "morning": 35191,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -557,7 +557,7 @@
     {
      "hour": "19:00",
      "real": null,
-     "morning": null,
+     "morning": 35903,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -565,7 +565,7 @@
     {
      "hour": "20:00",
      "real": null,
-     "morning": null,
+     "morning": 36721,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -573,7 +573,7 @@
     {
      "hour": "21:00",
      "real": null,
-     "morning": null,
+     "morning": 36346,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -581,7 +581,7 @@
     {
      "hour": "22:00",
      "real": null,
-     "morning": null,
+     "morning": 33638,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -589,7 +589,7 @@
     {
      "hour": "23:00",
      "real": null,
-     "morning": null,
+     "morning": 30355,
      "midnight": null,
      "hour_before": null,
      "ree": null
@@ -598,31 +598,31 @@
   }
  ],
  "next": {
-  "issued": "2026-12-28T08:50:00+01:00",
+  "issued": "2026-12-28T09:50:00+01:00",
   "hours": [
    {
-    "hour": "09:00",
-    "mw": 34009
-   },
-   {
     "hour": "10:00",
-    "mw": 36067
+    "mw": 35761
    },
    {
     "hour": "11:00",
-    "mw": 36312
+    "mw": 36154
    },
    {
     "hour": "12:00",
-    "mw": 35958
+    "mw": 35794
    },
    {
     "hour": "13:00",
-    "mw": 36118
+    "mw": 35972
    },
    {
     "hour": "14:00",
-    "mw": 36211
+    "mw": 36077
+   },
+   {
+    "hour": "15:00",
+    "mw": 35528
    }
   ]
  },
