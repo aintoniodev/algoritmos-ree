@@ -1,5 +1,5 @@
 {
-  // Starts .github/workflows/forecast.yml on time.  Its only secret is GITHUB_TOKEN (Actions: write on this repository
+  // Starts .github/workflows/forecast.yml on time, and price-page.yml every hour.  Its only secret is GITHUB_TOKEN (Actions: write on this repository
   // and nothing else).  It uses the alarm of a Durable Object because the free plan allows 5 cron triggers per account.
   // After the first deploy, open its address once: that sets the first alarm, and each alarm sets the next one.
   "name": "gridfc-cron",

@@ -3,7 +3,7 @@ name: price-page
 # Publishes the data of the public price page on live/web-precio. Reads public branches and OMIE; needs no secret.
 on:
   schedule:
-    - cron: "35 * * * *" # best effort: GitHub may start it late, and the page shows the time of its data
+    - cron: "35 * * * *" # a spare: GitHub starts it hours late; the clock in cron/ does it at :30
   workflow_dispatch:
   push:
     branches: [main, feat/omie-price-forecasting]
