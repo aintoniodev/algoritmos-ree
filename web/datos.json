@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-30T09:55:27+01:00",
+ "updated": "2026-12-30T10:15:43+01:00",
  "now": {
-  "at": "2026-12-30T09:45:00+01:00",
-  "mw": 34409
+  "at": "2026-12-30T10:05:00+01:00",
+  "mw": 34835
  },
  "days": [
   {
@@ -279,11 +279,11 @@
     },
     {
      "hour": "09:00",
-     "real": null,
+     "real": 33823,
      "morning": 34046,
      "midnight": null,
      "hour_before": null,
-     "ree": 34187
+     "ree": 34152
     },
     {
      "hour": "10:00",
@@ -599,23 +599,23 @@
  ],
  "next": null,
  "scores": {
-  "scored_at": "2026-12-29T20:15:24+01:00",
+  "scored_at": "2026-12-30T10:15:27+01:00",
   "every": 7,
   "products": [
    {
     "key": "vispera",
     "title": "Previsión de las 09:50",
     "rival": "REE D+1",
-    "days": 4,
-    "error": 447.7,
-    "rival_error": 612.6,
+    "days": 5,
+    "error": 514.5,
+    "rival_error": 625.4,
     "state": "pronto",
-    "why": "4 de 7 días para la primera revisión",
-    "on_time": 4,
-    "issued": 6,
+    "why": "5 de 7 días para la primera revisión",
+    "on_time": 5,
+    "issued": 7,
     "next_review": 7,
     "notes": [
-     "Incluye el 24 de diciembre, emitido 84 s tarde. Sin él, que es la cuenta publicada: 498 MW (3 días).",
+     "Incluye el 24 de diciembre, emitido 84 s tarde. Sin él, que es la cuenta publicada: 569 MW (4 días).",
      "Fuera de la cuenta por emitirse tarde: 25 de diciembre."
     ],
     "by_day": [
@@ -646,6 +646,13 @@
       "OpenSTEF": 1457.8,
       "modelo anterior": 823.3,
       "REE D+1": 449.3
+     },
+     {
+      "day": "2026-12-29",
+      "gridfc": 781.5,
+      "OpenSTEF": 781.3,
+      "modelo anterior": 735.5,
+      "REE D+1": 676.3
      }
     ],
     "by_horizon": []
@@ -654,13 +661,13 @@
     "key": "medianoche",
     "title": "Previsión de medianoche",
     "rival": "la de las 09:50",
-    "days": 4,
-    "error": 401.1,
-    "rival_error": 467.9,
+    "days": 5,
+    "error": 432.7,
+    "rival_error": 530.7,
     "state": "pronto",
-    "why": "4 de 7 días para la primera revisión",
+    "why": "5 de 7 días para la primera revisión",
     "on_time": 5,
-    "issued": 5,
+    "issued": 6,
     "next_review": 7,
     "notes": [
      "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
@@ -685,6 +692,11 @@
       "day": "2026-12-28",
       "gridfc": 654.4,
       "la de las 09:50": 802.6
+     },
+     {
+      "day": "2026-12-29",
+      "gridfc": 559.1,
+      "la de las 09:50": 781.5
      }
     ],
     "by_horizon": []
@@ -769,13 +781,13 @@
      },
      {
       "h": 5,
-      "gridfc": 338.8,
-      "rival": 437.0
+      "gridfc": 339.4,
+      "rival": 431.0
      },
      {
       "h": 6,
-      "gridfc": 354.4,
-      "rival": 473.1
+      "gridfc": 353.6,
+      "rival": 461.9
      }
     ]
    },
@@ -884,13 +896,13 @@
      },
      {
       "h": 5,
-      "gridfc": 298.4,
-      "rival": 291.4
+      "gridfc": 298.6,
+      "rival": 291.7
      },
      {
       "h": 6,
       "gridfc": 315.7,
-      "rival": 296.6
+      "rival": 296.8
      }
     ]
    }
