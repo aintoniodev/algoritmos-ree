@@ -6,7 +6,10 @@ a flat price. This is a follow-up; the official score is still `omie.live score`
 
     uv run --frozen python -m tools.omie_web --out precio.json [--push]
 
---push publishes the file on `live/web-precio`. That branch always holds one parentless commit: the page only
+Prices already downloaded are kept in omie.json on the same branch, so each run asks OMIE only for the days still
+missing, for at most FETCH_BUDGET_S. When OMIE is slow the page goes out with the days there are.
+
+--push publishes the files on `live/web-precio`. That branch always holds one parentless commit: the page only
 needs the latest file, and an hourly history would bloat the repository.
 """
 
@@ -17,8 +20,10 @@ import datetime as dt
 import io
 import json
 import os
+import queue
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +34,8 @@ from omie import data as od
 TZ = "Europe/Madrid"
 MIN_WEEKS = 12
 WEB_BRANCH = "live/web-precio"
+PRICES_FILE = "omie.json"
+FETCH_BUDGET_S = 120
 # model -> (branch, folder, forecast column, pick column, band prefix)
 MODELS = {
     "v1": ("live/omie", "live/omie", "combo", "pick", "combo"),
@@ -143,37 +150,104 @@ def summary(weeks: list[dict]) -> dict:
     return {"semanas": len(done), "minimo": MIN_WEEKS, "concluyente": len(done) >= MIN_WEEKS, "modelos": out}
 
 
-def fetch_prices(days: list[dt.date], workers: int = 3) -> pd.Series:
-    with ThreadPoolExecutor(workers) as pool:
-        got = [s for s, _ in pool.map(od.fetch_omie_day, days) if s is not None]
-    if not got:
+def load_known() -> dict[str, dict[str, float]]:
+    """{local day: {UTC hour: price}} saved by earlier runs; empty when there is none."""
+    try:
+        return json.loads(_git("show", f"origin/{WEB_BRANCH}:{PRICES_FILE}"))
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return {}
+
+
+def fetch_prices(
+    days: list[dt.date],
+    known: dict[str, dict[str, float]],
+    today: dt.date,
+    workers: int = 3,
+    budget: float = FETCH_BUDGET_S,
+) -> tuple[pd.Series, dict[str, dict[str, float]]]:
+    """Prices of `days`, and what to save for the next run (OMIE's own files only, never the fallback source).
+
+    The threads are daemons: one stuck on a slow server is abandoned at the deadline and cannot hold the job.
+    """
+    wanted = [d for d in days if str(d) not in known]
+    todo: queue.SimpleQueue = queue.SimpleQueue()
+    done: queue.SimpleQueue = queue.SimpleQueue()
+    for d in wanted:
+        todo.put(d)
+
+    def work() -> None:
+        while True:
+            try:
+                d = todo.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                done.put((d, *od.fetch_omie_day(d), None))
+            except Exception as exc:  # noqa: BLE001 - one bad day must not stop the page; it is reported below
+                done.put((d, None, None, f"{type(exc).__name__}: {exc}"))
+
+    for _ in range(min(workers, len(wanted))):
+        threading.Thread(target=work, daemon=True).start()
+    end = time.monotonic() + budget
+    fresh, reasons = {}, {}
+    for _ in wanted:
+        try:
+            d, series, source, error = done.get(timeout=max(0.0, end - time.monotonic()))
+        except queue.Empty:
+            break
+        if series is None:
+            reasons[d] = error or "not published"
+        else:
+            fresh[d] = (series, source)
+    absent = [d for d in wanted if d not in fresh]
+    for d in absent:
+        print(f"OMIE {d}: {reasons.get(d, f'no answer in {budget:.0f} s')}", flush=True)
+    if not known and any(d <= today for d in absent):
+        raise RuntimeError("past days are missing and there are no saved prices: keeping the page as it is")
+    save = {str(d): known[str(d)] for d in days if str(d) in known}
+    save |= {
+        str(d): {t.isoformat(): float(v) for t, v in series.items()}
+        for d, (series, source) in fresh.items()
+        if source != "energy_charts"
+    }
+    parts = [series for series, _ in fresh.values()]
+    parts += [
+        pd.Series(list(v.values()), index=pd.to_datetime(list(v), utc=True), dtype=float)
+        for d, v in save.items()
+        if d in known
+    ]
+    if not parts:
         raise RuntimeError("OMIE returned no published day")
-    return pd.concat(got).sort_index()
+    return pd.concat(parts).sort_index(), save
 
 
-def build(now: pd.Timestamp) -> dict:
+def build(now: pd.Timestamp) -> tuple[dict, dict]:
     issues = {o: f for o, f in load_issues().items() if "live/omie" in f}
     if not issues:
         raise RuntimeError("no issue on live/omie")
     last = now.date() + dt.timedelta(days=1)
     days = sorted({dt.date.fromisoformat(d) for f in issues.values() for d in f["live/omie"]["local_date"]})
-    prices = fetch_prices([d for d in days if d <= last])
+    prices, save = fetch_prices([d for d in days if d <= last], load_known(), now.date())
     weeks = [week_payload(o, issues[o], prices) for o in sorted(issues, reverse=True)]
-    return {
+    payload = {
         "version": 1,
         "updated": now.isoformat(timespec="seconds"),
         "unidad": "EUR/MWh",
         "resumen": summary(weeks),
         "semanas": weeks,
     }
+    return payload, save
 
 
-def publish(path: Path, remote: str = "origin") -> str:
-    """Replace WEB_BRANCH on the remote with one commit holding precio.json; HEAD and the worktree stay as they are."""
-    blob = _git("hash-object", "-w", str(path)).strip()
-    tree = subprocess.run(
-        ["git", "mktree"], input=f"100644 blob {blob}\tprecio.json\n", check=True, capture_output=True, text=True
-    ).stdout.strip()
+def publish(path: Path, prices: dict, remote: str = "origin") -> str:
+    """Replace WEB_BRANCH on the remote with one commit holding both files; HEAD and the worktree stay as they are."""
+
+    def put(args: list[str], text: str) -> str:
+        return subprocess.run(["git", *args], input=text, check=True, capture_output=True, text=True).stdout.strip()
+
+    page = _git("hash-object", "-w", str(path)).strip()
+    saved = put(["hash-object", "-w", "--stdin"], json.dumps(prices, separators=(",", ":")))
+    tree = put(["mktree"], f"100644 blob {saved}\t{PRICES_FILE}\n100644 blob {page}\tprecio.json\n")
     commit = _git("commit-tree", tree, "-m", "live: OMIE price page data").strip()
     _git("push", "-q", "--force", remote, f"{commit}:refs/heads/{WEB_BRANCH}")
     return commit
@@ -187,7 +261,11 @@ def main(argv: list[str] | None = None) -> None:
     _git(
         "fetch", "-q", "origin", *(f"+refs/heads/{b}:refs/remotes/origin/{b}" for b in {m[0] for m in MODELS.values()})
     )
-    payload = build(pd.Timestamp.now(tz=TZ))
+    try:
+        _git("fetch", "-q", "origin", f"+refs/heads/{WEB_BRANCH}:refs/remotes/origin/{WEB_BRANCH}")
+    except subprocess.CalledProcessError:
+        print(f"{WEB_BRANCH} could not be read: asking OMIE for every day", flush=True)
+    payload, prices = build(pd.Timestamp.now(tz=TZ))
     text = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_name(args.out.name + ".tmp")
@@ -195,7 +273,7 @@ def main(argv: list[str] | None = None) -> None:
     os.replace(tmp, args.out)  # a failed run leaves the last good file
     print(f"{args.out}: {len(payload['semanas'])} weeks, {len(text) // 1024} KB")
     if args.push:
-        print(f"{WEB_BRANCH}: {publish(args.out)[:7]}")
+        print(f"{WEB_BRANCH}: {publish(args.out, prices)[:7]}")
 
 
 if __name__ == "__main__":
