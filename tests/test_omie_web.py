@@ -1,5 +1,8 @@
+import datetime as dt
 import json
 import subprocess
+import threading
+import time
 
 import pandas as pd
 import pytest
@@ -73,8 +76,64 @@ def test_publish_keeps_one_commit_and_leaves_head_alone(tmp_path, monkeypatch):
     head, out = git("rev-parse", "HEAD"), tmp_path / "precio.json"
     for text in ("{}", '{"version":1}'):
         out.write_text(text)
-        ow.publish(out, str(remote))
+        ow.publish(out, {"2026-12-21": {"h": 1.2345}}, str(remote))
     ref = f"refs/heads/{ow.WEB_BRANCH}"
     assert git("-C", str(remote), "rev-list", "--count", ref) == "1"
     assert git("-C", str(remote), "show", f"{ref}:precio.json") == '{"version":1}'
+    assert json.loads(git("-C", str(remote), "show", f"{ref}:omie.json")) == {"2026-12-21": {"h": 1.2345}}
     assert git("rev-parse", "HEAD") == head and git("status", "--short") == ""
+
+
+D1, D2, D3 = (dt.date(2026, 12, d) for d in (21, 22, 23))
+
+
+def _day(day, price):
+    t = pd.date_range(str(day), periods=24, freq="h", tz=ow.TZ).tz_convert("UTC")
+    return pd.Series(price, index=t, dtype=float)
+
+
+def _saved(day, price):
+    return {str(day): {t.isoformat(): v for t, v in _day(day, price).items()}}
+
+
+def test_only_missing_days_are_fetched_and_kept_exactly(monkeypatch):
+    asked = []
+    monkeypatch.setattr(ow.od, "fetch_omie_day", lambda d: (asked.append(d), (_day(d, 50.12345), "omie_daily"))[1])
+    prices, save = ow.fetch_prices([D1, D2], _saved(D1, 40.0), D2)
+    assert asked == [D2]
+    pd.testing.assert_series_equal(prices, pd.concat([_day(D1, 40.0), _day(D2, 50.12345)]), check_freq=False)
+    again, _ = ow.fetch_prices([D1, D2], json.loads(json.dumps(save)), D2)
+    assert asked == [D2]
+    pd.testing.assert_series_equal(again, prices, check_freq=False)
+
+
+def test_slow_or_broken_omie_does_not_stop_the_page(monkeypatch, capsys):
+    release = threading.Event()
+
+    def fetch(d):
+        if d == D2:
+            raise ValueError("cut file")
+        release.wait(30)
+        return None, None
+
+    monkeypatch.setattr(ow.od, "fetch_omie_day", fetch)
+    start = time.monotonic()
+    prices, save = ow.fetch_prices([D1, D2, D3], _saved(D1, 40.0), D3, budget=0.3)
+    release.set()
+    assert time.monotonic() - start < 5
+    assert len(prices) == 24 and list(save) == [str(D1)]
+    out = capsys.readouterr().out
+    assert "2026-12-22: ValueError: cut file" in out and "2026-12-23: no answer" in out
+
+
+def test_fallback_prices_are_shown_but_asked_again(monkeypatch):
+    monkeypatch.setattr(ow.od, "fetch_omie_day", lambda d: (_day(d, 60.0), "energy_charts"))
+    prices, save = ow.fetch_prices([D1, D2], _saved(D1, 40.0), D2)
+    assert len(prices) == 48 and list(save) == [str(D1)]
+
+
+def test_without_saved_prices_a_missing_past_day_keeps_the_old_page(monkeypatch):
+    monkeypatch.setattr(ow.od, "fetch_omie_day", lambda d: (None, None) if d == D2 else (_day(d, 1.0), "omie_daily"))
+    with pytest.raises(RuntimeError, match="keeping the page"):
+        ow.fetch_prices([D1, D2], {}, D2)
+    assert len(ow.fetch_prices([D1, D2], {}, D1)[0]) == 24  # tomorrow not published yet is normal
