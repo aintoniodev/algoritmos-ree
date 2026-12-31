@@ -29,11 +29,11 @@ R3_OUT="${GRIDFC_INTRADAY_R3_OUT:-$HOME/.local/share/gridfc/intraday-r3-live}"
 LOW=("Environment=GRIDFC_MIDNIGHT_OUT=$OUT" "Environment=GRIDFC_INTRADAY_R3_OUT=$R3_OUT"
   "Environment=OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2" "Nice=19" "IOSchedulingClass=idle")
 gridfc_service gridfc-midnight-prepare "gridfc midnight forecast: preparation" 25min "$DIR/live/midnight.log" \
-  "/usr/bin/flock -n /tmp/gridfc-midnight-prepare.lock $UV run python -m gridfc_midnight.live --prepare" "${LOW[@]}"
+  "/usr/bin/flock -n /tmp/gridfc-midnight-prepare.lock $UV run python -m tools.ops.job gridfc_midnight.live --prepare" "${LOW[@]}"
 gridfc_timer gridfc-midnight-prepare "gridfc midnight forecast: preparation at 23:20 Europe/Madrid, spares at 13:20 and 21:20" \
   "*-*-* 13:20:00 Europe/Madrid" "OnCalendar=*-*-* 21:20:00 Europe/Madrid" "OnCalendar=*-*-* 23:20:00 Europe/Madrid"
 gridfc_service gridfc-midnight "gridfc midnight forecast (23:50)" 25min "$DIR/live/midnight.log" \
-  "/usr/bin/flock -n /tmp/gridfc-midnight.lock $UV run python -m gridfc_midnight.live" "${LOW[@]}"
+  "/usr/bin/flock -n /tmp/gridfc-midnight.lock $UV run python -m tools.ops.job gridfc_midnight.live" "${LOW[@]}"
 gridfc_timer gridfc-midnight "gridfc midnight forecast every day at 23:50 Europe/Madrid" \
   "*-*-* 23:50:00 Europe/Madrid" AccuracySec=1s
 gridfc_finish gridfc-midnight-prepare.timer gridfc-midnight.timer

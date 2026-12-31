@@ -351,6 +351,7 @@ def test_map_flags_frozen_artifact_writers_as_dangerous() -> None:
         "gridfc_intraday.backtest:main",
         "research/intraday_rich_exp.py",
         "tools.ops.live_run:main",
+        "tools.ops.job:main",
         "install-cron.sh",
         "install-intraday.sh",
         "install-intraday-rich.sh",
