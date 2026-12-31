@@ -190,12 +190,15 @@ def reply_file(url: str, params) -> Path:
 
 
 def exec_module(module: str, args: list[str]) -> None:
-    """Run a job as `python -m` would, with two changes to its requests:
+    """Run a job as `python -m` would, with three changes to its requests:
     - the refused and the slow ones are logged (never the query or the headers): the jobs retry them in silence;
     - Open-Meteo sometimes leaves a repeated request of a runner without answer, and each one costs the job 100 s.  With
       GRIDFC_CLOUD_REUSE set (the 09:50 issue), a request it does not answer in 20 s gets the reply that the very same
-      request had in the preparation, if that was less than an hour ago."""
+      request had in the preparation, if that was less than an hour ago;
+    - a month that has not begun is not asked for (tools.ops.job)."""
     import requests
+
+    from tools.ops.job import skip_months_not_begun
 
     send = requests.Session.request
     reuse = bool(os.environ.get("GRIDFC_CLOUD_REUSE"))
@@ -229,6 +232,8 @@ def exec_module(module: str, args: list[str]) -> None:
         return r
 
     requests.Session.request = request
+    if module.startswith("gridfc"):
+        skip_months_not_begun()
     sys.argv = [module, *args]
     runpy.run_module(module, run_name="__main__", alter_sys=True)
 

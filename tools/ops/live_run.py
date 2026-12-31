@@ -1,7 +1,7 @@
 """Day-ahead job wrapper, run by gridfc-live.service and gridfc-live-prepare.service instead of the bare job.
 
-    uv run python -m tools.ops.live_run             the 09:50 issue (python -m gridfc.live)
-    uv run python -m tools.ops.live_run --prepare   the 09:25 cache warm-up (python -m gridfc.live --prepare)
+    uv run python -m tools.ops.live_run             the 09:50 issue (tools.ops.job gridfc.live)
+    uv run python -m tools.ops.live_run --prepare   the 09:25 cache warm-up (the same with --prepare)
 
 The job (gridfc.live, frozen by the preregistration) always runs, as a subprocess, with no timeout of its own.
 Nothing the wrapper does before the job can stop it: a check that fails or crashes is a finding, not an abort.
@@ -486,7 +486,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prepare", action="store_true", help="the 09:25 cache warm-up instead of the issue")
     a = ap.parse_args(argv)
     day = dt.datetime.now(TZ).date() + dt.timedelta(days=1)  # gridfc.live's target when the job writes nothing
-    job = [sys.executable, "-m", "gridfc.live", *(["--prepare"] if a.prepare else [])]
+    job = [sys.executable, "-m", "tools.ops.job", "gridfc.live", *(["--prepare"] if a.prepare else [])]
     frozen = [sys.executable, "-m", "tools.frozen", "verify"]
     return run(ROOT, job, frozen, a.prepare, day)
 

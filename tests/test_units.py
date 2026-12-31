@@ -132,8 +132,8 @@ def test_midnight_units_yield_to_the_other_2350_jobs(tmp_path: Path) -> None:
     locks = {k["ExecStart"][0].split()[2] for k in (issue, prepare)}
     others = {_keys(p)["ExecStart"][0].split()[2] for p in out.glob("*.service") if "midnight" not in p.name}
     assert len(locks) == 2 and not locks & others, "a late preparation or another job must not block the issue"
-    assert issue["ExecStart"][0].endswith("-m gridfc_midnight.live")
-    assert prepare["ExecStart"][0].endswith("-m gridfc_midnight.live --prepare")
+    assert issue["ExecStart"][0].endswith("-m tools.ops.job gridfc_midnight.live")
+    assert prepare["ExecStart"][0].endswith("-m tools.ops.job gridfc_midnight.live --prepare")
     assert _keys(out / "gridfc-midnight.timer")["OnCalendar"] == ["*-*-* 23:50:00 Europe/Madrid"]
     assert _keys(out / "gridfc-midnight-prepare.timer")["OnCalendar"] == [
         f"*-*-* {t}:00 Europe/Madrid" for t in ("13:20", "21:20", "23:20")
