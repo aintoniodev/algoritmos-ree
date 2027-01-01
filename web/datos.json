@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-01T19:55:23+01:00",
+ "updated": "2027-01-01T20:15:39+01:00",
  "now": {
-  "at": "2027-01-01T19:45:00+01:00",
-  "mw": 30319
+  "at": "2027-01-01T20:05:00+01:00",
+  "mw": 30488
  },
  "days": [
   {
@@ -359,11 +359,11 @@
     },
     {
      "hour": "19:00",
-     "real": null,
+     "real": 30023,
      "morning": 29456,
      "midnight": 29310,
      "hour_before": 29949,
-     "ree": 30591
+     "ree": 30623
     },
     {
      "hour": "20:00",
@@ -560,7 +560,7 @@
      "morning": 32606,
      "midnight": null,
      "hour_before": null,
-     "ree": 31941
+     "ree": 31945
     },
     {
      "hour": "20:00",
@@ -627,7 +627,7 @@
   ]
  },
  "scores": {
-  "scored_at": "2027-01-01T10:15:24+01:00",
+  "scored_at": "2027-01-01T20:15:20+01:00",
   "every": 7,
   "products": [
    {
@@ -758,12 +758,12 @@
     "title": "Intradía rich, a 1 hora",
     "rival": "REE",
     "days": 9,
-    "error": 140.3,
-    "rival_error": 271.3,
+    "error": 137.6,
+    "rival_error": 276.7,
     "state": "bien",
-    "why": "131 MW mejor que REE y dentro de lo normal",
-    "on_time": 233,
-    "issued": 234,
+    "why": "139 MW mejor que REE y dentro de lo normal",
+    "on_time": 243,
+    "issued": 244,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -821,40 +821,40 @@
      },
      {
       "day": "2027-01-01",
-      "gridfc": 160.9,
-      "REE": 229.2
+      "gridfc": 136.8,
+      "REE": 277.6
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 139.3,
-      "rival": 273.2
+      "gridfc": 137.8,
+      "rival": 276.3
      },
      {
       "h": 2,
-      "gridfc": 203.9,
-      "rival": 318.3
+      "gridfc": 202.6,
+      "rival": 326.2
      },
      {
       "h": 3,
-      "gridfc": 248.9,
-      "rival": 348.4
+      "gridfc": 249.7,
+      "rival": 357.8
      },
      {
       "h": 4,
-      "gridfc": 284.1,
-      "rival": 361.8
+      "gridfc": 288.4,
+      "rival": 370.4
      },
      {
       "h": 5,
-      "gridfc": 310.9,
-      "rival": 378.7
+      "gridfc": 314.3,
+      "rival": 388.0
      },
      {
       "h": 6,
-      "gridfc": 333.3,
-      "rival": 397.5
+      "gridfc": 337.9,
+      "rival": 402.7
      }
     ]
    },
@@ -863,12 +863,12 @@
     "title": "Intradía r3, a 1 hora",
     "rival": "rich",
     "days": 16,
-    "error": 138.4,
-    "rival_error": 136.0,
+    "error": 137.7,
+    "rival_error": 134.5,
     "state": "vigilar",
-    "why": "va 2 MW peor que rich",
-    "on_time": 352,
-    "issued": 354,
+    "why": "va 3 MW peor que rich",
+    "on_time": 362,
+    "issued": 364,
     "next_review": 21,
     "notes": [
      "En ensayo hasta el 1 de enero."
@@ -951,40 +951,40 @@
      },
      {
       "day": "2027-01-01",
-      "gridfc": 137.2,
-      "rich": 160.9
+      "gridfc": 127.3,
+      "rich": 136.8
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 138.2,
-      "rival": 135.0
+      "gridfc": 137.7,
+      "rival": 134.5
      },
      {
       "h": 2,
-      "gridfc": 212.9,
-      "rival": 199.6
+      "gridfc": 213.1,
+      "rival": 199.1
      },
      {
       "h": 3,
-      "gridfc": 249.0,
-      "rival": 242.1
+      "gridfc": 251.1,
+      "rival": 242.6
      },
      {
       "h": 4,
-      "gridfc": 278.4,
-      "rival": 267.9
+      "gridfc": 281.9,
+      "rival": 270.0
      },
      {
       "h": 5,
-      "gridfc": 298.6,
-      "rival": 286.3
+      "gridfc": 301.2,
+      "rival": 288.2
      },
      {
       "h": 6,
-      "gridfc": 315.2,
-      "rival": 294.6
+      "gridfc": 318.1,
+      "rival": 297.3
      }
     ]
    }
