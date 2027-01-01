@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-01T09:57:01+01:00",
+ "updated": "2027-01-01T10:57:14+01:00",
  "now": {
-  "at": "2027-01-01T09:45:00+01:00",
-  "mw": 23355
+  "at": "2027-01-01T10:45:00+01:00",
+  "mw": 25586
  },
  "days": [
   {
@@ -279,11 +279,11 @@
     },
     {
      "hour": "09:00",
-     "real": null,
+     "real": 22742,
      "morning": 22837,
      "midnight": 22653,
      "hour_before": 22793,
-     "ree": 23806
+     "ree": 23908
     },
     {
      "hour": "10:00",
@@ -298,7 +298,7 @@
      "real": null,
      "morning": 27157,
      "midnight": 26755,
-     "hour_before": null,
+     "hour_before": 26478,
      "ree": 28066
     },
     {
@@ -408,7 +408,7 @@
      "morning": 24783,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 25181
     },
     {
      "hour": "01:00",
@@ -416,7 +416,7 @@
      "morning": 22692,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 23157
     },
     {
      "hour": "02:00",
@@ -424,7 +424,7 @@
      "morning": 21418,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 21802
     },
     {
      "hour": "03:00",
@@ -432,7 +432,7 @@
      "morning": 20649,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 20934
     },
     {
      "hour": "04:00",
@@ -440,7 +440,7 @@
      "morning": 20266,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 20595
     },
     {
      "hour": "05:00",
@@ -448,7 +448,7 @@
      "morning": 20466,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 20655
     },
     {
      "hour": "06:00",
@@ -456,7 +456,7 @@
      "morning": 21630,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 21664
     },
     {
      "hour": "07:00",
@@ -464,7 +464,7 @@
      "morning": 23159,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 23181
     },
     {
      "hour": "08:00",
@@ -472,7 +472,7 @@
      "morning": 24935,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 24889
     },
     {
      "hour": "09:00",
@@ -480,7 +480,7 @@
      "morning": 27738,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 27896
     },
     {
      "hour": "10:00",
@@ -488,7 +488,7 @@
      "morning": 30375,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 30593
     },
     {
      "hour": "11:00",
@@ -496,7 +496,7 @@
      "morning": 31586,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 31677
     },
     {
      "hour": "12:00",
@@ -504,7 +504,7 @@
      "morning": 32157,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 32193
     },
     {
      "hour": "13:00",
@@ -512,7 +512,7 @@
      "morning": 32955,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 32397
     },
     {
      "hour": "14:00",
@@ -520,7 +520,7 @@
      "morning": 33410,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 32681
     },
     {
      "hour": "15:00",
@@ -528,7 +528,7 @@
      "morning": 32310,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 31960
     },
     {
      "hour": "16:00",
@@ -536,7 +536,7 @@
      "morning": 31140,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 31254
     },
     {
      "hour": "17:00",
@@ -544,7 +544,7 @@
      "morning": 30715,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 30326
     },
     {
      "hour": "18:00",
@@ -552,7 +552,7 @@
      "morning": 31968,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 31224
     },
     {
      "hour": "19:00",
@@ -560,7 +560,7 @@
      "morning": 32606,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 31941
     },
     {
      "hour": "20:00",
@@ -568,7 +568,7 @@
      "morning": 33197,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 32519
     },
     {
      "hour": "21:00",
@@ -576,7 +576,7 @@
      "morning": 33073,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 32468
     },
     {
      "hour": "22:00",
@@ -584,7 +584,7 @@
      "morning": 31151,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 30548
     },
     {
      "hour": "23:00",
@@ -592,58 +592,58 @@
      "morning": 28751,
      "midnight": null,
      "hour_before": null,
-     "ree": null
+     "ree": 28115
     }
    ]
   }
  ],
  "next": {
-  "issued": "2027-01-01T09:50:00+01:00",
+  "issued": "2027-01-01T10:50:00+01:00",
   "hours": [
    {
-    "hour": "10:00",
-    "mw": 25186
-   },
-   {
     "hour": "11:00",
-    "mw": 26749
+    "mw": 26478
    },
    {
     "hour": "12:00",
-    "mw": 27534
+    "mw": 27247
    },
    {
     "hour": "13:00",
-    "mw": 28340
+    "mw": 28046
    },
    {
     "hour": "14:00",
-    "mw": 28616
+    "mw": 28460
    },
    {
     "hour": "15:00",
-    "mw": 27647
+    "mw": 27582
+   },
+   {
+    "hour": "16:00",
+    "mw": 27000
    }
   ]
  },
  "scores": {
-  "scored_at": "2026-12-31T20:15:01+01:00",
+  "scored_at": "2027-01-01T10:15:13+01:00",
   "every": 7,
   "products": [
    {
     "key": "vispera",
     "title": "Previsión de las 09:50",
     "rival": "REE D+1",
-    "days": 6,
-    "error": 477.7,
-    "rival_error": 567.1,
-    "state": "pronto",
-    "why": "6 de 7 días para la primera revisión",
+    "days": 7,
+    "error": 475.7,
+    "rival_error": 569.1,
+    "state": "mal",
+    "why": "solo 6 de 9 previsiones a tiempo",
     "on_time": 6,
-    "issued": 8,
-    "next_review": 7,
+    "issued": 9,
+    "next_review": 14,
     "notes": [
-     "Incluye el 24 de diciembre, emitido 84 s tarde. Sin él, que es la cuenta publicada: 514 MW (5 días).",
+     "Incluye el 24 de diciembre, emitido 84 s tarde. Sin él, que es la cuenta publicada: 505 MW (6 días).",
      "Fuera de la cuenta por emitirse tarde: 25 de diciembre."
     ],
     "by_day": [
@@ -688,6 +688,13 @@
       "OpenSTEF": 547.6,
       "modelo anterior": 277.6,
       "REE D+1": 275.9
+     },
+     {
+      "day": "2026-12-31",
+      "gridfc": 463.9,
+      "OpenSTEF": 1364.8,
+      "modelo anterior": 413.2,
+      "REE D+1": 581.2
      }
     ],
     "by_horizon": []
@@ -696,14 +703,14 @@
     "key": "medianoche",
     "title": "Previsión de medianoche",
     "rival": "la de las 09:50",
-    "days": 6,
-    "error": 400.2,
-    "rival_error": 491.1,
-    "state": "pronto",
-    "why": "6 de 7 días para la primera revisión",
-    "on_time": 7,
-    "issued": 7,
-    "next_review": 7,
+    "days": 7,
+    "error": 390.6,
+    "rival_error": 487.3,
+    "state": "bien",
+    "why": "97 MW mejor que la de las 09:50 y dentro de lo normal",
+    "on_time": 8,
+    "issued": 8,
+    "next_review": 14,
     "notes": [
      "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
     ],
@@ -737,6 +744,11 @@
       "day": "2026-12-30",
       "gridfc": 237.3,
       "la de las 09:50": 293.6
+     },
+     {
+      "day": "2026-12-31",
+      "gridfc": 333.5,
+      "la de las 09:50": 463.9
      }
     ],
     "by_horizon": []
@@ -745,13 +757,13 @@
     "key": "rich",
     "title": "Intradía rich, a 1 hora",
     "rival": "REE",
-    "days": 8,
-    "error": 135.2,
-    "rival_error": 269.8,
+    "days": 9,
+    "error": 140.3,
+    "rival_error": 271.3,
     "state": "bien",
-    "why": "135 MW mejor que REE y dentro de lo normal",
-    "on_time": 219,
-    "issued": 220,
+    "why": "131 MW mejor que REE y dentro de lo normal",
+    "on_time": 233,
+    "issued": 234,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -804,40 +816,45 @@
      },
      {
       "day": "2026-12-31",
-      "gridfc": 110.5,
-      "REE": 289.8
+      "gridfc": 130.6,
+      "REE": 344.4
+     },
+     {
+      "day": "2027-01-01",
+      "gridfc": 160.9,
+      "REE": 229.2
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 135.3,
-      "rival": 265.7
+      "gridfc": 139.3,
+      "rival": 273.2
      },
      {
       "h": 2,
-      "gridfc": 205.2,
-      "rival": 310.2
+      "gridfc": 203.9,
+      "rival": 318.3
      },
      {
       "h": 3,
-      "gridfc": 254.6,
-      "rival": 342.8
+      "gridfc": 248.9,
+      "rival": 348.4
      },
      {
       "h": 4,
-      "gridfc": 292.8,
-      "rival": 364.6
+      "gridfc": 284.1,
+      "rival": 361.8
      },
      {
       "h": 5,
-      "gridfc": 320.7,
-      "rival": 391.1
+      "gridfc": 310.9,
+      "rival": 378.7
      },
      {
       "h": 6,
-      "gridfc": 345.5,
-      "rival": 409.4
+      "gridfc": 333.3,
+      "rival": 397.5
      }
     ]
    },
@@ -845,13 +862,13 @@
     "key": "r3",
     "title": "Intradía r3, a 1 hora",
     "rival": "rich",
-    "days": 15,
-    "error": 138.5,
-    "rival_error": 133.0,
+    "days": 16,
+    "error": 138.4,
+    "rival_error": 136.0,
     "state": "vigilar",
-    "why": "va 5 MW peor que rich",
-    "on_time": 338,
-    "issued": 340,
+    "why": "va 2 MW peor que rich",
+    "on_time": 352,
+    "issued": 354,
     "next_review": 21,
     "notes": [
      "En ensayo hasta el 1 de enero."
@@ -929,40 +946,45 @@
      },
      {
       "day": "2026-12-31",
-      "gridfc": 136.7,
-      "rich": 110.5
+      "gridfc": 135.5,
+      "rich": 130.6
+     },
+     {
+      "day": "2027-01-01",
+      "gridfc": 137.2,
+      "rich": 160.9
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 138.3,
-      "rival": 133.3
+      "gridfc": 138.2,
+      "rival": 135.0
      },
      {
       "h": 2,
-      "gridfc": 214.0,
-      "rival": 199.9
+      "gridfc": 212.9,
+      "rival": 199.6
      },
      {
       "h": 3,
-      "gridfc": 251.8,
-      "rival": 243.1
+      "gridfc": 249.0,
+      "rival": 242.1
      },
      {
       "h": 4,
-      "gridfc": 282.0,
-      "rival": 269.4
+      "gridfc": 278.4,
+      "rival": 267.9
      },
      {
       "h": 5,
-      "gridfc": 301.6,
-      "rival": 287.8
+      "gridfc": 298.6,
+      "rival": 286.3
      },
      {
       "h": 6,
-      "gridfc": 318.0,
-      "rival": 296.6
+      "gridfc": 315.2,
+      "rival": 294.6
      }
     ]
    }
