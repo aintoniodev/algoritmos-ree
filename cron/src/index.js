@@ -5,11 +5,12 @@ import { jobAt, nextTick } from './schedule.js';
 const WORKFLOWS = 'https://api.github.com/repos/aintoniodev/algoritmos-ree/actions/workflows/';
 
 export class Clock extends DurableObject {
-	/** Sets the alarm if there is none; harmless to call at any time.  Returns the next tick and the last start. */
+	/** Sets the alarm if there is none; harmless to call at any time.  Returns the next tick, the last start and when the token of
+	 *  GitHub expires (null: it did not say). */
 	async status() {
 		const { storage } = this.ctx;
 		if ((await storage.getAlarm()) === null) await this.plan(Date.now());
-		return { next: new Date(await storage.get('due')).toISOString(), last: (await storage.get('last')) ?? null };
+		return { next: new Date(await storage.get('due')).toISOString(), last: (await storage.get('last')) ?? null, expires: (await storage.get('expires')) ?? null };
 	}
 
 	async plan(after) {
@@ -35,6 +36,8 @@ export class Clock extends DurableObject {
 				headers: { authorization: `Bearer ${this.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'gridfc-cron' },
 				body: JSON.stringify({ ref: 'main', inputs }),
 			}).catch((e) => ({ ok: false, status: String(e) }));
+			const expires = r.headers?.get('github-authentication-token-expiration');
+			if (expires) await this.ctx.storage.put('expires', expires);
 			if (r.ok) return 'started';
 			console.error(job, 'try', k + 1, 'GitHub answered', r.status);
 			if (k === 3) return `failed: ${r.status}`;

@@ -1,0 +1,19 @@
+name: watch
+
+# Fails, and GitHub sends a mail, if the forecasts stopped being published (tools/ops/watch.py).  It does not depend on
+# the clock in cron/, which starts everything else.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 tools/ops/watch.py
