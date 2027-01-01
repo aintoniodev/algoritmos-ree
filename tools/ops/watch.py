@@ -42,7 +42,8 @@ def listing(branch: str) -> list[str]:
     def git(*a: str) -> str:
         return subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout
 
-    git("fetch", "-q", "--depth=1", "origin", f"+refs/heads/{branch}:refs/watch/{branch}")
+    # No --depth: it would cut the history of the whole repository, which the scores read on the computer.
+    git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/watch/{branch}")
     return git("ls-tree", "-r", "--name-only", f"refs/watch/{branch}").splitlines()
 
 

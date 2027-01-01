@@ -15,7 +15,7 @@ def checkouts(tmp_path, monkeypatch):
     """origin, the computer's checkout and another clone (GitHub's) that can publish."""
     git(tmp_path, "init", "-q", "--bare", "-b", "main", "origin")
     for name in ("cloud", "pc"):
-        git(tmp_path, "clone", "-q", "origin", name)
+        git(tmp_path, "clone", "-q", (tmp_path / "origin").as_uri(), name)
         if name == "cloud":
             git(tmp_path / name, "commit", "-q", "--allow-empty", "-m", "start")
             git(tmp_path / name, "push", "-q", "origin", "HEAD:main")
@@ -81,3 +81,11 @@ def files(hourly="2027-01-02/1050.csv", midnight="2027-01-02.csv", main="live/20
 def test_watch(now, kw, count):
     at = dt.datetime.fromisoformat(now).replace(tzinfo=watch.TZ)
     assert len(watch.problems(files(**kw), at)) == count
+
+
+def test_watch_does_not_cut_the_history(checkouts, monkeypatch):
+    root, _ = checkouts
+    publish(root / "cloud")
+    monkeypatch.chdir(root / "pc")
+    assert any(f.startswith("live/") for f in watch.listing("main"))
+    assert not (root / "pc" / ".git" / "shallow").exists()
