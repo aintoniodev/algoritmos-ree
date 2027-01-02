@@ -93,7 +93,7 @@ function lines(box, keys, bandOf, names) {
 	const w = week(), n = w.horas_utc.length;
 	const series = keys.map((k) => {
 		const m = k === 'real' ? w.real : w.modelos[k];
-		return m && { name: k === 'real' ? 'Real' : NAMES[k], cls: k === reference('v1') && names ? 'ree' : LINE[k], values: m.horas ?? Array(n).fill(m.media) };
+		return m && { name: k === 'real' ? 'Real' : NAMES[k], cls: k === (reference('v1') ?? 'dnn') && names ? 'ree' : LINE[k], values: m.horas ?? Array(n).fill(m.media) };
 	}).filter((s) => s?.values.some((v) => v != null));
 	const { lo80 = [], hi80 = [] } = w.modelos[bandOf] ?? {};
 	box.onpointermove = box.onpointerdown = box.onpointerleave = null;
@@ -151,7 +151,8 @@ function nameLines(s, series, x, y, area) {
 		r.values.forEach((v, i) => {
 			if (v == null || x(i) - half < area.left || x(i) + half > area.right) return;
 			const apart = Math.min(...series.filter((o) => o !== r && o.values[i] != null).map((o) => Math.abs(y(o.values[i]) - y(v))), 60);
-			for (const sign of [-1, 1]) for (const off of [16, 30, 46, 64]) {
+			// The last choice is the free strip over all the lines, so that no line is left without its name.
+			for (const sign of [-1, 1]) for (const off of [16, 30, 46, 64, ...(sign < 0 ? [y(v) - area.top - 1] : [])]) {
 				const mid = y(v) + sign * off, box = { l: x(i) - half, r: x(i) + half, t: mid - 9, b: mid + 9 };
 				if (box.t < area.top - 8 || box.b > area.bottom) continue;
 				if (placed.some((p) => p.l < box.r && box.l < p.r && p.t < box.b + 4 && box.t < p.b + 4)) continue;
