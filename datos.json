@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-02T19:55:20+01:00",
+ "updated": "2027-01-02T20:15:53+01:00",
  "now": {
-  "at": "2027-01-02T19:45:00+01:00",
-  "mw": 32762
+  "at": "2027-01-02T20:05:00+01:00",
+  "mw": 33059
  },
  "days": [
   {
@@ -406,12 +406,12 @@
     },
     {
      "hour": "19:00",
-     "real": null,
+     "real": 32648,
      "morning": 32606,
      "midnight": 33012,
      "hour_before": 32685,
      "hour_before_r3": 32752,
-     "ree": 31936
+     "ree": 31922
     },
     {
      "hour": "20:00",
@@ -674,7 +674,7 @@
      "midnight": null,
      "hour_before": null,
      "hour_before_r3": null,
-     "ree": 33064,
+     "ree": 33062,
      "lo": 32116,
      "hi": 33378
     },
@@ -759,7 +759,7 @@
   ]
  },
  "scores": {
-  "scored_at": "2027-01-02T19:12:07+01:00",
+  "scored_at": "2027-01-02T20:15:22+01:00",
   "every": 7,
   "products": [
    {
@@ -1170,12 +1170,12 @@
     "band": null,
     "rival": "REE",
     "days": 10,
-    "error": 133.6,
-    "rival_error": 279.9,
+    "error": 133.2,
+    "rival_error": 280.4,
     "state": "bien",
-    "why": "146 MW mejor que REE y dentro de lo normal",
-    "on_time": 266,
-    "issued": 267,
+    "why": "147 MW mejor que REE y dentro de lo normal",
+    "on_time": 267,
+    "issued": 268,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -1249,47 +1249,47 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 103.2,
-      "REE": 335.0,
+      "gridfc": 99.7,
+      "REE": 341.0,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 133.4,
-      "rival": 278.7,
-      "hours": 179
+      "gridfc": 132.9,
+      "rival": 279.6,
+      "hours": 180
      },
      {
       "h": 2,
-      "gridfc": 197.8,
-      "rival": 324.4,
-      "hours": 177
+      "gridfc": 197.5,
+      "rival": 323.5,
+      "hours": 178
      },
      {
       "h": 3,
-      "gridfc": 244.5,
-      "rival": 352.0,
-      "hours": 168
+      "gridfc": 244.1,
+      "rival": 352.8,
+      "hours": 169
      },
      {
       "h": 4,
-      "gridfc": 284.3,
-      "rival": 368.7,
-      "hours": 159
+      "gridfc": 283.1,
+      "rival": 368.3,
+      "hours": 160
      },
      {
       "h": 5,
-      "gridfc": 312.6,
-      "rival": 389.1,
-      "hours": 150
+      "gridfc": 311.4,
+      "rival": 388.7,
+      "hours": 151
      },
      {
       "h": 6,
-      "gridfc": 336.4,
-      "rival": 397.0,
-      "hours": 142
+      "gridfc": 335.3,
+      "rival": 397.5,
+      "hours": 143
      }
     ]
    },
@@ -1337,12 +1337,12 @@
     "band": null,
     "rival": "rich",
     "days": 17,
-    "error": 135.4,
-    "rival_error": 132.3,
+    "error": 135.3,
+    "rival_error": 132.1,
     "state": "vigilar",
     "why": "va 3 MW peor que rich",
-    "on_time": 385,
-    "issued": 387,
+    "on_time": 386,
+    "issued": 388,
     "next_review": 21,
     "notes": [
      "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
@@ -1446,47 +1446,47 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 118.3,
-      "rich": 103.2,
+      "gridfc": 117.6,
+      "rich": 99.7,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 135.3,
-      "rival": 132.7,
-      "hours": 384
+      "gridfc": 135.2,
+      "rival": 132.4,
+      "hours": 385
      },
      {
       "h": 2,
-      "gridfc": 211.6,
-      "rival": 197.1,
-      "hours": 383
+      "gridfc": 211.5,
+      "rival": 197.0,
+      "hours": 384
      },
      {
       "h": 3,
-      "gridfc": 250.4,
-      "rival": 240.4,
-      "hours": 382
+      "gridfc": 250.0,
+      "rival": 240.3,
+      "hours": 383
      },
      {
       "h": 4,
-      "gridfc": 282.1,
-      "rival": 268.6,
-      "hours": 381
+      "gridfc": 281.6,
+      "rival": 268.1,
+      "hours": 382
      },
      {
       "h": 5,
-      "gridfc": 301.1,
-      "rival": 287.4,
-      "hours": 380
+      "gridfc": 300.4,
+      "rival": 287.0,
+      "hours": 381
      },
      {
       "h": 6,
-      "gridfc": 317.4,
-      "rival": 296.3,
-      "hours": 379
+      "gridfc": 316.7,
+      "rival": 296.0,
+      "hours": 380
      }
     ]
    }
