@@ -37,7 +37,7 @@ from gridfc import esios
 from gridfc import live as day_ahead
 from gridfc.data import TZ
 from gridfc_intraday import live as intraday
-from tools import demand_band, versus
+from tools import demand_band, lead_time, versus
 from tools import score_intraday as si
 from tools import score_midnight as sm
 from tools.ops import alert
@@ -157,6 +157,16 @@ def band_score(real: pd.Series, forecast: pd.Series, days, table: dict) -> dict:
     }
 
 
+def ree_day_ahead(y: pd.Series) -> pd.Series:
+    """REE's forecast of the day before (ESIOS 1775) for the hours of `y`, its error moved to the scale of `y`."""
+    days = [dt.date.fromisoformat(d) for d in y.index.tz_convert(TZ).strftime("%Y-%m-%d").unique()]
+    d1, _ = day_ahead.ree_d1_before(days)
+    real = esios.hourly(esios.fetch(1293, min(days), max(days))).reindex(y.index)
+    k = pd.read_csv(esios.SCALE, index_col="local_hour")["factor"]
+    hour = pd.Series(y.index.tz_convert(TZ).hour, index=y.index)
+    return y + (d1.reindex(y.index) - real) / real * y * hour.map(k)
+
+
 def score_day_ahead(now: pd.Timestamp) -> Product:
     fc = day_ahead.read_issued()
     fc["day"] = fc.index.tz_convert(TZ).strftime("%Y-%m-%d")
@@ -181,11 +191,7 @@ def score_day_ahead(now: pd.Timestamp) -> Product:
         ae["modelo anterior"] = (pd.concat([s for s in old if s is not None]).reindex(fc.index) - y).abs()
     ree = pd.Series(float("nan"), index=fc.index)
     try:
-        d1, _ = day_ahead.ree_d1_before([dt.date.fromisoformat(d) for d in fc["day"].unique()])
-        real = esios.hourly(esios.fetch(1293, first, last)).reindex(fc.index)
-        k = pd.read_csv(esios.SCALE, index_col="local_hour")["factor"]
-        hour = pd.Series(fc.index.tz_convert(TZ).hour, index=fc.index)
-        ree = y + (d1.reindex(fc.index) - real) / real * y * hour.map(k)  # its error, moved to our scale
+        ree = ree_day_ahead(y)
         ae["REE D+1"] = (ree - y).abs()
     except RuntimeError as e:
         p.notes.append(f"REE no se pudo comparar hoy: {e}")
@@ -419,7 +425,7 @@ def rule_count(p: Product, now: pd.Timestamp) -> dict:
     }
 
 
-def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, every: int) -> dict:
+def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, every: int, by_lead=None) -> dict:
     """The scores without anything about this computer: it is published."""
     num = lambda v: None if pd.isna(v) else round(float(v), 1)  # noqa: E731
     out = []
@@ -457,7 +463,7 @@ def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, eve
                 ],
             }
         )
-    return {"scored_at": now.isoformat(timespec="seconds"), "every": every, "products": out}
+    return {"scored_at": now.isoformat(timespec="seconds"), "every": every, "products": out, "by_lead": by_lead}
 
 
 def write(path: Path, text: str) -> None:
@@ -511,11 +517,17 @@ def main(argv: list[str] | None = None) -> None:
         products.append(p)
         if h is not None:
             horizons[p.key] = h
+    by_lead = None
+    try:
+        by_lead = lead_time.score(now, ree_day_ahead)
+    except (RuntimeError, OSError, KeyError, ValueError) as e:
+        problems.append(f"No se pudo puntuar según la antelación: {type(e).__name__}: {str(e)[:150]}")
     text = page(products, horizons, problems, now, a.every)
     write(OUT / "latest.html", text)
     write(OUT / f"{now:%Y-%m-%d}.html", text)
     if products:
-        write(OUT / "summary.json", json.dumps(summary(products, horizons, now, a.every), ensure_ascii=False, indent=1))
+        scores = summary(products, horizons, now, a.every, by_lead)
+        write(OUT / "summary.json", json.dumps(scores, ensure_ascii=False, indent=1))
     reviews = []
     for p in products:
         n = due(len(p.days), a.every)
