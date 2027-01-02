@@ -67,6 +67,7 @@ class Product:
     issued: int = 0
     on_time: int = 0
     notes: list[str] = field(default_factory=list)
+    late: pd.DataFrame = field(default_factory=pd.DataFrame)  # days issued late: listed, never in a mean or a count
 
 
 # ------------------------------------------------------------------ the review
@@ -154,6 +155,7 @@ def score_day_ahead(now: pd.Timestamp) -> Product:
         p.notes.append(f"Incluye el {spanish(APART)}, emitido 84 s tarde. Sin él, que es la cuenta publicada: {text}.")
     late = [d for d in apart if d != APART]
     if late:
+        p.late = D.loc[late]
         p.notes.append(f"Fuera de la cuenta por emitirse tarde: {', '.join(map(spanish, late))}.")
     return p
 
@@ -358,7 +360,10 @@ def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, eve
                 "issued": p.issued,
                 "next_review": (len(p.days) // every + 1) * every,
                 "notes": p.notes,
-                "by_day": [{"day": d, **{c: num(v) for c, v in r.items()}} for d, r in p.days.tail(60).iterrows()],
+                "by_day": [
+                    {"day": d, **{c: num(v) for c, v in r.items()}, "late": d in p.late.index}
+                    for d, r in pd.concat([p.days, p.late]).sort_index().tail(60).iterrows()
+                ],
                 "by_horizon": [
                     {"h": int(h), "gridfc": num(r["gridfc"]), "rival": num(r[p.rival])}
                     for h, r in horizons.get(p.key, pd.DataFrame()).iterrows()

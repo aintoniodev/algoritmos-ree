@@ -56,6 +56,15 @@ def test_the_public_summary_is_json_and_says_nothing_about_the_computer() -> Non
     assert not {"problems", "machine", "path"} & set(out) | {k for k in row if "disk" in k}
 
 
+def test_a_late_day_is_listed_and_marked_but_never_counted() -> None:
+    p, same = product(7), product(7)
+    p.late = pd.DataFrame({"gridfc": 9000.0, "REE D+1": 1.0}, index=["2026-12-31"])
+    (row,), (without,) = (dr.summary([x], {}, NOW, 7)["products"] for x in (p, same))
+    assert row["by_day"][0] == {"day": "2026-12-31", "gridfc": 9000.0, "REE D+1": 1.0, "late": True}
+    assert [r["late"] for r in row["by_day"][1:]] == [False] * 7
+    assert {k: v for k, v in row.items() if k != "by_day"} == {k: v for k, v in without.items() if k != "by_day"}
+
+
 def test_the_page_escapes_and_lists_the_problems() -> None:
     text = dr.page([product(7)], {}, ["disco <lleno>"], NOW, 7)
     assert "disco &lt;lleno&gt;" in text and "va bien" in text
