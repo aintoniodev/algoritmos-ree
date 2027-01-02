@@ -1,6 +1,6 @@
 // Draws the page from /precio/datos.json (written by tools/omie_web.py) and asks for it again every few minutes.
 // Every thing has one name, the same everywhere.  v1 is the official forecast; the others are on trial.
-const NAMES = { v1: 'Nosotros (v1)', v4: 'Aspirante v4', v3: 'Aspirante v3', v2: 'Aspirante v2', dnn: 'DNN', lear: 'LEAR', omip: 'OMIP', copia: 'Copiar la semana pasada' };
+const NAMES = { v1: 'Oficial v1', v4: 'Aspirante v4', v3: 'Aspirante v3', v2: 'Aspirante v2', dnn: 'DNN', lear: 'LEAR', omip: 'OMIP', copia: 'Copiar la semana pasada' };
 const ORDER = Object.keys(NAMES);
 const OURS = ['v1', 'v4', 'v3', 'v2'];
 // PREREG-precio.md measures the official forecast against the better of these two, which has to be beaten by GOAL.
@@ -93,7 +93,7 @@ function lines(box, keys, bandOf, names) {
 	const w = week(), n = w.horas_utc.length;
 	const series = keys.map((k) => {
 		const m = k === 'real' ? w.real : w.modelos[k];
-		return m && { name: k === 'real' ? 'Real' : k === 'v1' && names ? 'Nosotros' : NAMES[k], cls: k === reference('v1') && names ? 'ree' : LINE[k], values: m.horas ?? Array(n).fill(m.media) };
+		return m && { name: k === 'real' ? 'Real' : NAMES[k], cls: k === reference('v1') && names ? 'ree' : LINE[k], values: m.horas ?? Array(n).fill(m.media) };
 	}).filter((s) => s?.values.some((v) => v != null));
 	const { lo80 = [], hi80 = [] } = w.modelos[bandOf] ?? {};
 	box.onpointermove = box.onpointerdown = box.onpointerleave = null;
@@ -141,11 +141,12 @@ function lines(box, keys, bandOf, names) {
 	box.replaceChildren(s, tip);
 }
 
-// Writes each name in a gap free of lines, close to its own line and where that line is far from the others.
+// Writes each name in a gap free of lines, close to its own line and where that line is far from the others.  A piece of
+// the line goes before the name, because on a phone another line can pass just as close.
 function nameLines(s, series, x, y, area) {
 	const placed = [];
 	for (const r of series) {
-		const half = r.name.length * 3.9 + 4;
+		const half = r.name.length * 3.9 + 13;
 		let best = null;
 		r.values.forEach((v, i) => {
 			if (v == null || x(i) - half < area.left || x(i) + half > area.right) return;
@@ -155,35 +156,38 @@ function nameLines(s, series, x, y, area) {
 				if (box.t < area.top - 8 || box.b > area.bottom) continue;
 				if (placed.some((p) => p.l < box.r && box.l < p.r && p.t < box.b + 4 && box.t < p.b + 4)) continue;
 				// Each stretch of line between two hours must stay out of the box, not only its ends.
-				const crossed = series.some((o) => o.values.some((a, j) => {
-					const b = o.values[j + 1] ?? a;
-					return a != null && x(j + 1) > box.l && x(j) < box.r && Math.min(y(a), y(b)) < box.b && Math.max(y(a), y(b)) > box.t;
-				}));
-				const score = apart - off * 1.2;
-				if (!crossed && (!best || score > best.score)) best = { score, i, v, mid, off, sign, box };
+				const crosses = (o, t, b) => o.values.some((a, j) => {
+					const c = o.values[j + 1] ?? a;
+					return a != null && x(j + 1) > box.l && x(j) < box.r && Math.min(y(a), y(c)) < b && Math.max(y(a), y(c)) > t;
+				});
+				// Another line between the name and its own would take the name for itself: only if there is no other place.
+				const taken = series.some((o) => o !== r && crosses(o, Math.min(box.t, y(v)), Math.max(box.b, y(v))));
+				const score = apart - off * 1.2 - (taken ? 200 : 0);
+				if (!series.some((o) => crosses(o, box.t, box.b)) && (!best || score > best.score)) best = { score, i, v, mid, off, sign, box };
 			}
 		});
 		if (!best) continue;
 		placed.push(best.box);
 		if (best.off > 16) s.append(svg('line', { x1: x(best.i), x2: x(best.i), y1: y(best.v), y2: best.mid - best.sign * 8, class: 'lead-line' }));
-		s.append(svg('circle', { cx: x(best.i), cy: y(best.v), r: 4, class: `d ${r.cls}` }), svg('text', { x: x(best.i), y: best.mid + 4, 'text-anchor': 'middle', class: 'tag' }, r.name));
+		s.append(svg('circle', { cx: x(best.i), cy: y(best.v), r: 4, class: `d ${r.cls}` }), svg('line', { x1: best.box.l + 2, x2: best.box.l + 16, y1: best.mid, y2: best.mid, class: `l ${r.cls}` }),
+			svg('text', { x: best.box.l + 21, y: best.mid + 4, class: 'tag' }, r.name));
 	}
 }
 
 function chart() {
 	const w = week(), m = w.modelos.v1, rival = reference('v1') ?? 'dnn', open = !w.dias_publicados, kept = data.resumen.modelos.v1?.en_banda;
-	lines($('chart'), ['real', 'v1', rival], open ? 'v1' : null, true);
+	lines($('chart'), ['real', 'v1', 'v4', rival], open ? 'v1' : null, true);
 	$('week-state').textContent = w.completa ? 'Semana cerrada: ya se conocen los siete días.'
 		: open ? 'Todavía no hay precios reales de esta semana. OMIE publica cada día los del siguiente.'
 			: `Semana en curso: hay precios reales de ${w.dias_publicados} de 7 días. No cuenta hasta tener los siete.`;
-	$('chart-note').textContent = `Previsión del ${short(w.emision)}. Euros por megavatio hora (€/MWh) en el mercado mayorista.` + (open && m?.lo80 ? ' Zona clara: nuestro margen, que promete contener 8 de cada 10 horas.' : '') + (open && kept != null ? ` Hasta ahora ha contenido el ${pct(kept)}.` : '');
+	$('chart-note').textContent = `Previsión del ${short(w.emision)}. Euros por megavatio hora (€/MWh) en el mercado mayorista.` + (open && m?.lo80 ? ' Zona clara: el margen de la oficial, que promete contener 8 de cada 10 horas.' : '') + (open && kept != null ? ` Hasta ahora ha contenido el ${pct(kept)}.` : '');
 	$('mean').textContent = eur(m?.media);
-	$('mean-at').textContent = `previsto por nosotros. ${w.completa ? `Fue ${eur(w.real.media)}.` : 'Aún no se sabe.'}`;
+	$('mean-at').textContent = `previsto por la oficial. ${w.completa ? `Fue ${eur(w.real.media)}.` : 'Aún no se sabe.'}`;
 	const pick = m?.dia_barato, real = w.real.dia_barato;
 	$('cheap').textContent = pick ? longDay(pick) : '–';
 	$('cheap-at').textContent = pick ? `previsto a ${eur(m.dias[w.dias.indexOf(pick)])}. ${!real ? 'Aún no se sabe.' : real === pick ? '✓ Fue ese día.' : `Fue el ${longDay(real)}.`}` : '';
 	$('error').textContent = eur(m?.mae);
-	$('error-at').textContent = m?.mae == null ? 'Se sabrá cuando haya precios reales.' : `nosotros. ${NAMES[rival]}, ${eur(w.modelos[rival]?.mae)}.${w.completa ? '' : ` Con ${w.dias_publicados} de 7 días.`}`;
+	$('error-at').textContent = m?.mae == null ? 'Se sabrá cuando haya precios reales.' : `la oficial. ${[...(w.modelos.v4 ? ['v4'] : []), rival].map((k) => `${NAMES[k]}, ${eur(w.modelos[k]?.mae)}`).join('. ')}.${w.completa ? '' : ` Con ${w.dias_publicados} de 7 días.`}`;
 	if ($('d-lines').open) allLines();
 }
 
@@ -203,14 +207,32 @@ function allLines() {
 	$('legend').querySelector(`[data-line="${focused}"]`)?.focus();
 }
 
+// The official forecast and the main challenger for the newest week, side by side.  Their errors only use the closed
+// weeks that both have, so neither is helped by weeks the other lacks.
+function pair() {
+	const w = data.semanas[0], keys = ['v1', 'v4'], m = keys.map((k) => w.modelos[k]), v = versus('v1', 'v4'), need = data.resumen.minimo;
+	const line = (name, note, cells) => el('tr', {}, el('th', { scope: 'row' }, name, ...(note ? [el('small', {}, note)] : [])), ...cells.map((c) => el('td', {}, ...c)));
+	const big = (t) => el('b', {}, t), max = v && Math.max(v.ours, v.theirs);
+	const error = (value, cls) => { const bar = el('i', { className: cls }); bar.style.width = `${(value / max) * 100}%`; return [big(eur(value)), bar]; };
+	$('pair').replaceChildren(
+		el('caption', {}, `Semana del ${short(w.dias[0])} al ${short(w.dias.at(-1))}`),
+		el('thead', {}, el('tr', {}, el('td'), el('th', { scope: 'col' }, NAMES.v1), el('th', { scope: 'col' }, NAMES.v4, el('small', {}, 'a prueba')))),
+		el('tbody', {},
+			line('Media prevista', '€/MWh', m.map((x) => [big(eur(x?.media))])),
+			line('Laborable más barato', 'previsto', m.map((x) => [big(x?.dia_barato ? longDay(x.dia_barato) : '–')])),
+			line('Fallo por hora', `€/MWh, ${v ? (v.weeks === 1 ? 'en la única semana cerrada de las dos' : `en las ${v.weeks} semanas cerradas de las dos`) : 'sin semanas en común'}`, v ? [error(v.ours, 'a'), error(v.theirs, 'b')] : [[big('–')], [big('–')]])));
+	$('pair-note').textContent = (m[1] ? '' : 'Esta semana no hay previsión de la v4. ') +
+		(v ? `${v.weeks < need ? 'Por ahora la v4 falla' : 'La v4 falla'} ${less(1 - v.theirs / v.ours)} que la oficial, con ${v.weeks < need ? `${v.weeks} de ${need} semanas` : weeks(v.weeks)}. ${wait(v.weeks)}` : 'Aún no comparten ninguna semana cerrada, así que no se pueden comparar.');
+}
+
 function headline(rival) {
 	const v = rival && versus('v1', rival), need = data.resumen.minimo;
 	$('score').hidden = !v;
 	if (!v) return;
 	const max = Math.max(v.ours, v.theirs), n = Math.min(v.weeks, need);
-	$('t-score').textContent = `${v.weeks < need ? 'Por ahora fallamos' : 'Fallamos'} ${less(v.less)} que ${KINDS[rival]}`;
+	$('t-score').textContent = `${v.weeks < need ? 'Por ahora la oficial falla' : 'La oficial falla'} ${less(v.less)} que ${KINDS[rival]}`;
 	$('score-note').textContent = `Fallo medio por hora, en €/MWh, en ${weeks(v.weeks)}. Más corto es mejor. ${NAMES[rival]} es el mejor de los dos métodos de referencia en la investigación.`;
-	$('duel').replaceChildren(row('Nosotros', v.ours, max, 'us'), row(NAMES[rival], v.theirs, max, 'ree'));
+	$('duel').replaceChildren(row(NAMES.v1, v.ours, max, 'us'), row(NAMES[rival], v.theirs, max, 'ree'));
 	$('ticks').setAttribute('aria-label', `${n} de ${need} semanas`);
 	$('ticks').replaceChildren(...Array.from({ length: need }, (_, i) => el('i', { className: i < n ? 'on' : '' })));
 	$('wait').replaceChildren(el('b', {}, v.weeks < need ? `${n} de ${need} semanas. ` : `${weeks(v.weeks)}. `), `${wait(v.weeks)} La meta es fallar al menos un ${pct(GOAL)} menos.`);
@@ -222,12 +244,12 @@ function history(rival) {
 	const rows = data.semanas.filter((w) => w.completa && w.modelos.v1 && w.modelos[rival]).map((w) => ({ w, ours: w.modelos.v1.mae, theirs: w.modelos[rival].mae, gain: w.modelos[rival].mae - w.modelos.v1.mae })).reverse();
 	$('aciertos').hidden = !rows.length;
 	if (!rows.length) return;
-	$('t-hist').textContent = `Fallamos menos ${rows.filter((r) => r.gain > 0).length} de ${weeks(rows.length)}`;
+	$('t-hist').textContent = `La oficial falló menos ${rows.filter((r) => r.gain > 0).length} de ${weeks(rows.length)}`;
 	const box = $('hist'), W = box.clientWidth, phone = W < 520, need = data.resumen.minimo, list = rows.slice(phone ? -12 : -26), n = list.length, slots = Math.max(need, n);
 	const up = Math.max(...list.map((r) => r.gain), 1), down = Math.max(...list.map((r) => -r.gain), 1);
 	const H = phone ? 270 : 290, top = 46, bottom = 74, k = (H - top - bottom) / (up + down), zero = top + up * k, step = W / slots, bar = Math.min(44, step * 0.66);
 	const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': `Diferencia de fallo de cada semana con ${NAMES[rival]}. Muévete con las flechas.` });
-	s.append(svg('text', { x: 0, y: 14, class: 'side' }, '▲ Fallamos menos nosotros'), svg('text', { x: 0, y: H - 36, class: 'side' }, `▼ Falló menos ${NAMES[rival]}`));
+	s.append(svg('text', { x: 0, y: 14, class: 'side' }, '▲ Falló menos la oficial'), svg('text', { x: 0, y: H - 36, class: 'side' }, `▼ Falló menos ${NAMES[rival]}`));
 	list.forEach((r, i) => {
 		const cx = step * (i + 0.5), sign = r.gain > 0 ? 1 : -1, size = Math.max(2, Math.abs(r.gain) * k), end = zero - sign * size, q = Math.min(4, size, bar / 2), a = cx - bar / 2, b = cx + bar / 2;
 		s.append(svg('path', { d: `M${a} ${zero}V${end + sign * q}Q${a} ${end} ${a + q} ${end}H${b - q}Q${b} ${end} ${b} ${end + sign * q}V${zero}Z`, class: sign > 0 ? 'win' : 'lose' }));
@@ -238,7 +260,7 @@ function history(rival) {
 	for (let i = n; i < slots; i++) s.append(svg('rect', { x: step * (i + 0.5) - bar / 2, y: zero - 9, width: bar, height: 18, rx: 4, class: 'slot' }));
 	if (slots - n > 3) s.append(svg('text', { x: step * (n + slots) / 2, y: zero - 20, 'text-anchor': 'middle', class: 'side' }, `Faltan ${weeks(slots - n)}`));
 	s.append(svg('line', { x1: 0, x2: W, y1: zero, y2: zero, class: 'zero' }));
-	const say = (r) => `nosotros fallamos ${eur(r.ours)} €/MWh y ${NAMES[rival]}, ${eur(r.theirs)}.`;
+	const say = (r) => `la oficial falló ${eur(r.ours)} €/MWh y ${NAMES[rival]}, ${eur(r.theirs)}.`;
 	const hits = list.map((r, i) => svg('rect', { x: step * i, y: 20, width: step, height: H - 74, rx: 6, class: 'hit', role: 'button', 'aria-label': `${span(r.w)}: ${say(r)}` }));
 	const pick = (i) => {
 		$('read').replaceChildren(el('b', {}, `${span(list[i].w)}: `), say(list[i]));
@@ -266,7 +288,7 @@ function ranking(rival) {
 	const v = rival && versus('v1', rival), same = v ? ['dnn', 'lear', 'copia'].map((k) => [k, versus('v1', k)]).filter(([, x]) => x?.weeks === v.weeks) : [];
 	$('all').hidden = same.length < 2;
 	if ($('all').hidden) return;
-	const list = [['Nosotros', v.ours, 'us'], ...same.map(([k, x]) => [NAMES[k], x.theirs, k === rival ? 'ree' : ''])].sort((a, b) => a[1] - b[1]);
+	const list = [[NAMES.v1, v.ours, 'us'], ...same.map(([k, x]) => [NAMES[k], x.theirs, k === rival ? 'ree' : ''])].sort((a, b) => a[1] - b[1]);
 	$('rank').replaceChildren(...list.map(([n, e, c]) => row(n, e, list.at(-1)[1], c)));
 	$('all-note').textContent = `Fallo medio por hora en ${weeks(v.weeks)}, en €/MWh. OMIP da un solo precio para toda la semana, así que se compara aparte, por la media.`;
 }
@@ -276,10 +298,10 @@ function cards(rival) {
 	const official = [], v = rival && versus('v1', rival), omip = versus('v1', 'omip', 'error_media'), other = rival && versus('v1', rival, 'error_media');
 	if (v) {
 		const max = Math.max(v.ours, v.theirs);
-		official.push(card('¿Cuánto costará cada hora?', 'Fallo medio por hora, en €/MWh.', [row('Nosotros', v.ours, max, 'us'), row(NAMES[rival], v.theirs, max, 'ree')], `${v.weeks < data.resumen.minimo ? 'Por ahora falla' : 'Falla'} ${less(v.less)} que ${NAMES[rival]}.`, `${weeks(v.weeks)}. ${wait(v.weeks)}`));
+		official.push(card('¿Cuánto costará cada hora?', 'Fallo medio por hora, en €/MWh.', [row(NAMES.v1, v.ours, max, 'us'), row(NAMES[rival], v.theirs, max, 'ree')], `${v.weeks < data.resumen.minimo ? 'Por ahora falla' : 'Falla'} ${less(v.less)} que ${NAMES[rival]}.`, `${weeks(v.weeks)}. ${wait(v.weeks)}`));
 	}
 	if (omip) {
-		const list = [['Nosotros', omip.ours, 'us'], ...(other?.weeks === omip.weeks ? [[NAMES[rival], other.theirs, 'ree']] : []), ['OMIP', omip.theirs, '']], max = Math.max(...list.map((r) => r[1]));
+		const list = [[NAMES.v1, omip.ours, 'us'], ...(other?.weeks === omip.weeks ? [[NAMES[rival], other.theirs, 'ree']] : []), ['OMIP', omip.theirs, '']], max = Math.max(...list.map((r) => r[1]));
 		official.push(card('¿Cuánto costará la semana de media?', 'Fallo en la media semanal, en €/MWh. OMIP es el mercado de futuros.', list.map(([n, e, c]) => row(n, e, max, c)),
 			`Falla ${less(omip.less)} que OMIP${other?.weeks === omip.weeks ? ` y ${less(other.less)} que ${NAMES[rival]}` : ''}.`, `${weeks(omip.weeks)}. ${wait(omip.weeks)}`));
 	}
@@ -287,8 +309,8 @@ function cards(rival) {
 	const days = data.semanas.filter((w) => w.completa && ['v1', 'copia'].every((k) => w.modelos[k]?.dia_barato));
 	if (days.length) {
 		const n = days.length, ours = right('v1', days), copy = right('copia', days), names = ['v1', ...(rival && days.every((w) => w.modelos[rival]) ? [rival] : []), 'copia'];
-		official.push(card('¿Qué laborable será el más barato?', 'Semanas en que acertó el día.', names.map((k) => row({ v1: 'Nosotros', copia: 'Copiar la semana pasada' }[k] ?? NAMES[k], right(k, days), n, { v1: 'us', [rival]: 'ree' }[k] ?? '', `${right(k, days)} de ${n}`)),
-			ours < copy ? 'Copiar la semana pasada acierta más que nosotros.' : ours > copy ? 'Acierta más que copiar la semana pasada.' : 'Acierta lo mismo que copiar la semana pasada.', `${weeks(n)}. ${wait(n)}`));
+		official.push(card('¿Qué laborable será el más barato?', 'Semanas en que acertó el día.', names.map((k) => row(NAMES[k], right(k, days), n, { v1: 'us', [rival]: 'ree' }[k] ?? '', `${right(k, days)} de ${n}`)),
+			ours < copy ? 'Copiar la semana pasada acierta más que la oficial.' : ours > copy ? 'Acierta más que copiar la semana pasada.' : 'Acierta lo mismo que copiar la semana pasada.', `${weeks(n)}. ${wait(n)}`));
 	}
 	$('official').replaceChildren(...official);
 
@@ -348,7 +370,7 @@ function totals(rival) {
 		return el('div', { className: 'meter', role: 'img', 'aria-label': `Ha contenido el ${pct(hit)}; promete el ${pct(PROMISED)}.` }, bar, mark);
 	};
 	const inBand = (k, key) => w.modelos[k][key];
-	fill('d-band', hit == null ? `Promete el ${pct(PROMISED)} de las horas` : `Promete el ${pct(PROMISED)} de las horas; el nuestro ha contenido el ${pct(hit)}`,
+	fill('d-band', hit == null ? `Promete el ${pct(PROMISED)} de las horas` : `Promete el ${pct(PROMISED)} de las horas; el de la oficial ha contenido el ${pct(hit)}`,
 		...(hit == null ? [] : [meter(), text(`El de la oficial ha contenido el ${pct(hit)} de las horas en ${weeks(r.modelos.v1.semanas)}${hit < PROMISED ? ': menos de lo que promete' : ''}.`)]),
 		text('Un margen bueno contiene el precio real el 80 % de las horas y, a la vez, es lo más estrecho posible.'),
 		...(all.length ? [title('Todas las semanas cerradas'), byModel(all, ['Semanas', 'Horas dentro', 'Ancho, €/MWh', 'Nota'], [count(all), sum(all, 'en_banda', pct, null), sum(all, 'ancho_banda', eur, null), sum(all, 'nota_banda', eur)])] : []),
@@ -386,7 +408,7 @@ function totals(rival) {
 function render() {
 	const rival = reference('v1');
 	$('week').replaceChildren(...data.semanas.map((w) => el('option', { value: w.emision, selected: w === week() }, span(w))));
-	headline(rival); weekDetails(); chart(); history(rival); ranking(rival); cards(rival); totals(rival);
+	pair(); headline(rival); weekDetails(); chart(); history(rival); ranking(rival); cards(rival); totals(rival);
 	const when = `el ${new Date(data.updated).toLocaleDateString('es-ES', { ...tz, day: 'numeric', month: 'short' })} a las ${clock(data.updated)}`;
 	$('stale').hidden = (Date.now() - new Date(data.updated)) / 36e5 < STALE_HOURS;
 	$('stale').textContent = `Estos datos no se actualizan desde ${when}.`;

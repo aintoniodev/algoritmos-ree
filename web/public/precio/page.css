@@ -1,6 +1,13 @@
 /* Only what /precio adds to /demanda/page.css and /demanda/more.css, whose look it shares. */
 .pick{color:var(--muted);font-size:.9rem}
 .pick select{font:inherit;color:var(--fg);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;margin-left:8px}
+#pair{table-layout:fixed}#pair caption{text-align:left;color:var(--muted);font-size:.875rem;padding-bottom:4px}
+#pair th,#pair td{white-space:normal;text-align:left;vertical-align:top;padding:9px 12px 9px 0}#pair th:first-child{width:34%}
+#pair thead th{color:var(--fg);font-weight:600;font-size:1rem}#pair tbody th{font-size:.875rem}#pair small{display:block;font-weight:400;font-size:.8rem;color:var(--muted)}#pair thead small{display:inline;margin-left:8px}
+#pair b{display:block;color:var(--fg);font:650 1.45rem/1.2 Display,Sans,sans-serif;letter-spacing:-.02em}
+#pair i{display:block;height:8px;margin-top:6px;border-radius:0 3px 3px 0}#pair .a{background:var(--ours)}#pair .b{background:var(--second)}
+#pair-note{margin-top:10px;color:var(--fg)}
+.hero .score{grid-column:1/-1;display:grid;grid-template-columns:1.05fr 1fr;gap:8px 56px;align-items:center;margin-top:12px}.hero .score[hidden]{display:none}
 .ticks{grid-template-columns:repeat(12,1fr)}
 .state{color:var(--fg);margin-top:8px}
 .band{fill:var(--ours);opacity:.13}.band.midnight{fill:var(--second);opacity:.2}.band.hour_before{fill:var(--hour)}.band.x1{fill:var(--x1);opacity:.2}
@@ -12,4 +19,5 @@
 #d-lines .pick{display:inline-block;margin-top:12px}#d-lines .legend li{gap:0}
 .more .cols{grid-template-columns:repeat(2,1fr)}
 @media(max-width:1000px){.three{grid-template-columns:1fr}}
-@media(max-width:700px){.more .cols{grid-template-columns:1fr}.day .pick select{margin-left:4px}}
+@media(max-width:800px){.hero .score{grid-template-columns:1fr}}
+@media(max-width:700px){#pair th,#pair td{padding:6px 8px 6px 0}#pair b{font-size:1.15rem}#pair thead small{display:block;margin:0}#pair small{font-size:.75rem}#duel{margin-top:4px}.more .cols{grid-template-columns:1fr}.day .pick select{margin-left:4px}}
