@@ -24,6 +24,11 @@ def _prices(f, by_day):
     return pd.Series([by_day[d] for d in f["local_date"]], index=pd.DatetimeIndex(f["time"]), dtype=float)
 
 
+def _with_week_before(p, price):
+    """The same prices with the seven days before them at `price`, which is what copying last week predicts."""
+    return pd.concat([pd.Series(price, index=p.index - pd.Timedelta(days=7), dtype=float), p])
+
+
 DAYS = [f"2026-12-{d}" for d in range(21, 28)]
 
 
@@ -137,3 +142,75 @@ def test_without_saved_prices_a_missing_past_day_keeps_the_old_page(monkeypatch)
     with pytest.raises(RuntimeError, match="keeping the page"):
         ow.fetch_prices([D1, D2], {}, D2)
     assert len(ow.fetch_prices([D1, D2], {}, D1)[0]) == 24  # tomorrow not published yet is normal
+
+
+WEEK = dict(zip(DAYS, [120, 105, 130, 125, 100, 50, 40], strict=True))
+
+
+def test_relative_mae_is_one_for_the_copy_and_matches_the_official_metric():
+    f = _issue()
+    p = _with_week_before(_prices(f, WEEK), 90.0)
+    m = ow.week_payload("2026-12-20", {"live/omie": f}, p)["modelos"]
+    assert m["copia"]["rmae"] == 1
+    naive_mae = sum(abs(v - 90) for v in WEEK.values()) / 7
+    assert m["v1"]["rmae"] == pytest.approx(190 / 7 / naive_mae, abs=0.006)
+
+
+@pytest.mark.parametrize("monday", ["2026-12-21", "2026-10-26", "2027-03-29", "2026-10-19", "2027-03-22"])
+def test_copied_week_is_the_official_one_around_clock_changes(monday):
+    from omie.metrics import _naive_prices
+
+    start = pd.Timestamp(monday, tz=ow.TZ)
+    t = pd.date_range(start - pd.Timedelta(days=9), start + pd.Timedelta(days=9), freq="h").tz_convert("UTC")
+    prices = pd.Series(range(len(t)), index=t, dtype=float)
+    week = pd.Series(pd.date_range(start, start + pd.DateOffset(days=7), freq="h", inclusive="left").tz_convert("UTC"))
+    official = _naive_prices(prices, pd.DatetimeIndex(week)).to_numpy()
+    assert ow.copy_last_week(prices, week).tolist() == official.tolist()
+
+
+def test_without_the_week_before_there_is_no_copy_and_no_relative_error():
+    f = _issue()
+    m = ow.week_payload("2026-12-20", {"live/omie": f}, _prices(f, WEEK))["modelos"]
+    assert "copia" not in m and m["v1"]["rmae"] is None and m["v1"]["mae"] is not None
+
+
+def test_value_is_all_for_the_cheapest_day_and_negative_for_a_dear_one():
+    f = _issue()
+    f["combo"] = [0.0 if d == "2026-12-27" else 100.0 for d in f["local_date"]]
+    f["lear"] = [10.0 if d == "2026-12-23" else 100.0 for d in f["local_date"]]
+    f["pick"] = "2026-12-25"
+    m = ow.week_payload("2026-12-20", {"live/omie": f}, _prices(f, WEEK))["modelos"]
+    assert m["v1"]["captura"] == 1
+    assert m["lear"]["dia_barato"] == "2026-12-23"  # the rule of the official pick, Monday to Friday only
+    assert m["lear"]["ahorro"] == 116 - 130 and m["lear"]["captura"] < 0
+
+
+def test_interval_score_cannot_be_won_with_a_huge_band():
+    y = pd.Series([100.0, 100.0, 100.0, 125.0])
+    good = ow.interval_score(y, y * 0 + 90, y * 0 + 110)
+    assert good.tolist() == [20, 20, 20, 20 + 10 * 15]
+    huge = ow.interval_score(y, y * 0 - 1000, y * 0 + 1000)
+    assert huge.mean() > good.mean()
+
+
+def _week(**mae):
+    return {"modelos": {k: {"mae": v} for k, v in mae.items()}}
+
+
+def test_relative_skill_ignores_weeks_a_model_did_not_forecast():
+    shared = [_week(v1=20, v4=10, lear=40)]
+    assert ow.relative_skill(shared) == {"v1": 1.0, "v4": 0.35, "lear": 2.83}
+    # A dreadful week before v4 existed: v1 and LEAR err the same, v4 neither gains nor loses against them.
+    later = ow.relative_skill([_week(v1=200, lear=400), *shared])
+    assert later == ow.relative_skill(shared)
+    hard = ow.relative_skill([_week(v1=400, lear=200), *shared])
+    assert hard["v4"] == 0.35 and hard["v1"] > hard["lear"]
+
+
+def test_summary_joins_value_band_and_relative_error():
+    f = _issue()
+    w = ow.week_payload("2026-12-20", {"live/omie": f}, _with_week_before(_prices(f, WEEK), 90.0))
+    s = ow.summary([w, w])["modelos"]
+    for key in ("rmae", "ahorro", "captura", "en_banda", "ancho_banda", "nota_banda"):
+        assert s["v1"][key] == pytest.approx(w["modelos"]["v1"][key], abs=0.011), key
+    assert s["copia"]["rmae"] == 1 and "relativo" not in s["omip"] and "nota_banda" not in s["lear"]

@@ -4,6 +4,10 @@ Read-only on forecasts: issues come from the public `live/omie*` branches, price
 archive and no agent, so a timer or a CI job can run it. OMIP is one weekly price, so its hourly error is that of
 a flat price. This is a follow-up; the official score is still `omie.live score` (PREREG-precio.md).
 
+Besides the error in EUR/MWh, each model gets its relative MAE (against copying the prices of 7 days before, the
+baseline of `omie.metrics`), the saving of the weekday it picks, the interval score of its 80% band, and a pairwise
+relative skill that compares two models only on the weeks both were issued.
+
     uv run --frozen python -m tools.omie_web --out precio.json [--push]
 
 Prices already downloaded are kept in omie.json on the same branch, so each run asks OMIE only for the days still
@@ -36,6 +40,8 @@ MIN_WEEKS = 12
 WEB_BRANCH = "live/web-precio"
 PRICES_FILE = "omie.json"
 FETCH_BUDGET_S = 120
+ALPHA = 0.2  # the bands are 80% bands
+NAIVE = "copia"
 # model -> (branch, folder, forecast column, pick column, band prefix)
 MODELS = {
     "v1": ("live/omie", "live/omie", "combo", "pick", "combo"),
@@ -71,6 +77,18 @@ def _list(values) -> list[float | None]:
     return [_r(v) for v in values]
 
 
+def copy_last_week(prices: pd.Series, times: pd.Series) -> pd.Series:
+    """Price of the same local hour 7 days before: the baseline of omie.metrics, without its dependencies."""
+    wall = pd.DatetimeIndex(times).tz_convert(TZ).tz_localize(None) - pd.Timedelta(days=7)
+    before = wall.tz_localize(TZ, nonexistent="shift_forward", ambiguous=True).tz_convert("UTC")
+    return pd.Series(prices.reindex(before).to_numpy(dtype=float))
+
+
+def interval_score(y: pd.Series, lo: pd.Series, hi: pd.Series) -> pd.Series:
+    """Gneiting and Raftery (2007): the width of the band plus 2/ALPHA times the distance by which it misses."""
+    return (hi - lo) + 2 / ALPHA * ((lo - y).clip(lower=0) + (y - hi).clip(lower=0))
+
+
 def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series) -> dict:
     """One issued week. Errors use only whole published days, so a day never counts by halves."""
     base = frames["live/omie"]
@@ -79,8 +97,25 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
     y = y.where(y.notna().groupby(day).transform("all"))
     known = y.notna()
     actual = y.groupby(day).mean()
-    weekdays = actual[[dt.date.fromisoformat(d).weekday() < 5 for d in actual.index]]
+    working = [d for d in actual.index if dt.date.fromisoformat(d).weekday() < 5]
+    weekdays = actual[working]
     omip = pd.Series(float(base["omip_weekly"].iloc[0]), index=base.index)
+    naive = copy_last_week(prices, base["time"])
+    both = known & naive.notna()
+    naive_mae = (naive - y).abs()[both].mean()
+
+    def relative(err: pd.Series) -> float | None:
+        return _r(err[both].mean() / naive_mae) if naive_mae > 0 else None
+
+    def value(pick: str) -> dict:
+        """What buying on `pick` saves against the Monday to Friday mean, and the share of the best saving."""
+        out = {"dia_barato": pick}
+        if weekdays.notna().all():
+            saving, best = weekdays.mean() - weekdays[pick], weekdays.mean() - weekdays.min()
+            out |= {"ahorro": _r(saving), "ahorro_posible": _r(best)}
+            out["captura"] = _r(saving / best) if best > 0 else None
+        return out
+
     models = {}
     for name, (_, folder, col, pick_col, band) in MODELS.items():
         frame = frames.get(folder)
@@ -92,6 +127,7 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
         m = {
             "media": _r(frame[col].mean()),
             "mae": _r(err[known].mean()),
+            "rmae": relative(err),
             "dias": _list(frame[col].groupby(day).mean()),
             "mae_dias": _list(err.groupby(day).mean()),
             "horas": _list(frame[col]),
@@ -100,22 +136,30 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
             lo, hi = frame[f"{band}_lo80"], frame[f"{band}_hi80"]
             m |= {"lo80": _list(lo), "hi80": _list(hi)}
             m["en_banda"] = _r(((y >= lo) & (y <= hi))[known].mean())
-        if pick_col:
-            pick = str(frame[pick_col].iloc[0])[:10]
-            m["dia_barato"] = pick
-            if weekdays.notna().all():
-                saving, best = weekdays.mean() - weekdays[pick], weekdays.mean() - weekdays.min()
-                m["ahorro"] = _r(saving)
-                m["captura"] = _r(saving / best) if best > 0 else None
+            m["ancho_banda"] = _r((hi - lo).mean())
+            m["nota_banda"] = _r(interval_score(y, lo, hi)[known].mean())
+        # The issue states the pick of our models; for the rivals it is the same rule on their own forecast.
+        m |= value(str(frame[pick_col].iloc[0])[:10] if pick_col else frame[col].groupby(day).mean()[working].idxmin())
         models[name] = m
     if omip.notna().all():
         err = (omip - y).abs()
         models["omip"] = {
             "media": _r(omip.mean()),
             "mae": _r(err[known].mean()),
+            "rmae": relative(err),
             "dias": _list(omip.groupby(day).mean()),
             "mae_dias": _list(err.groupby(day).mean()),
         }
+    if naive.notna().all():
+        err = (naive - y).abs()
+        models[NAIVE] = {
+            "media": _r(naive.mean()),
+            "mae": _r(err[known].mean()),
+            "rmae": relative(err),
+            "dias": _list(naive.groupby(day).mean()),
+            "mae_dias": _list(err.groupby(day).mean()),
+            "horas": _list(naive),
+        } | value(naive.groupby(day).mean()[working].idxmin())
     if known.all():
         for m in models.values():
             m["error_media"] = _r(abs(m["media"] - y.mean()))
@@ -135,18 +179,51 @@ def week_payload(origin: str, frames: dict[str, pd.DataFrame], prices: pd.Series
     }
 
 
+def relative_skill(weeks: list[dict]) -> dict[str, float]:
+    """Pairwise relative skill (Cramer et al., 2022): below 1 is less error than the typical rival.
+
+    Each pair is compared only on the weeks both have, so starting late neither helps nor hurts; a model's skill is the
+    geometric mean of its error ratios. OMIP is left out: one flat price cannot compete hour by hour.
+    """
+    names = [n for n in (*MODELS, NAIVE) if any(n in w["modelos"] for w in weeks)]
+    out = {}
+    for a in names:
+        logs = []
+        for b in names:
+            shared = [w["modelos"] for w in weeks if a in w["modelos"] and b in w["modelos"]]
+            ours, theirs = (sum(m[n]["mae"] for m in shared) for n in (a, b))
+            if a != b and ours > 0 and theirs > 0:
+                logs.append(np.log(ours / theirs))
+        if logs:
+            out[a] = _r(np.exp(np.mean(logs)))
+    return out
+
+
 def summary(weeks: list[dict]) -> dict:
     """Mean over complete weeks. Each model carries its own number of weeks: v3 and v4 started later."""
     done = [w for w in weeks if w["completa"]]
     out = {}
-    for name in (*MODELS, "omip"):
-        ms = [w["modelos"][name] for w in done if name in w["modelos"]]
+    skill = relative_skill(done)
+    for name in (*MODELS, "omip", NAIVE):
+        scored = [(w, w["modelos"][name]) for w in done if name in w["modelos"]]
+        ms = [m for _, m in scored]
         if ms:
             out[name] = {
                 "semanas": len(ms),
                 "mae": _r(np.mean([m["mae"] for m in ms])),
                 "error_media": _r(np.mean([m["error_media"] for m in ms])),
             }
+            base = [(m["mae"], w["modelos"][NAIVE]["mae"]) for w, m in scored if NAIVE in w["modelos"]]
+            if base and sum(b for _, b in base) > 0:
+                out[name]["rmae"] = _r(sum(a for a, _ in base) / sum(b for _, b in base))
+            if name in skill:
+                out[name]["relativo"] = skill[name]
+            if "ahorro" in ms[0]:
+                best = sum(m["ahorro_posible"] for m in ms)
+                out[name]["ahorro"] = _r(np.mean([m["ahorro"] for m in ms]))
+                out[name]["captura"] = _r(sum(m["ahorro"] for m in ms) / best) if best > 0 else None
+            if "nota_banda" in ms[0]:
+                out[name] |= {k: _r(np.mean([m[k] for m in ms])) for k in ("en_banda", "ancho_banda", "nota_banda")}
     return {"semanas": len(done), "minimo": MIN_WEEKS, "concluyente": len(done) >= MIN_WEEKS, "modelos": out}
 
 
@@ -227,10 +304,11 @@ def build(now: pd.Timestamp) -> tuple[dict, dict]:
         raise RuntimeError("no issue on live/omie")
     last = now.date() + dt.timedelta(days=1)
     days = sorted({dt.date.fromisoformat(d) for f in issues.values() for d in f["live/omie"]["local_date"]})
+    days = sorted({*days, *(d - dt.timedelta(days=7) for d in days)})  # the week before, to copy it
     prices, save = fetch_prices([d for d in days if d <= last], load_known(), now.date())
     weeks = [week_payload(o, issues[o], prices) for o in sorted(issues, reverse=True)]
     payload = {
-        "version": 1,
+        "version": 2,
         "updated": now.isoformat(timespec="seconds"),
         "unidad": "EUR/MWh",
         "resumen": summary(weeks),
