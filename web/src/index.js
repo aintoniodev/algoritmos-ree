@@ -6,6 +6,8 @@ const FEEDS = {
 	'/precio/datos.json': `${RAW}live/web-precio/precio.json`,
 };
 const TTL = 120; // seconds
+const SITE = 'aintonio.dev';
+const OURS = /^\/(demanda|precio)(\/|$)/;
 
 const HEADERS = {
 	'content-security-policy':
@@ -35,10 +37,13 @@ async function feed(url) {
 
 export default {
 	async fetch(request, env) {
+		const { hostname, pathname } = new URL(request.url);
+		// The routes also catch /demandas or /precio-x.  Those belong to the main site, the Custom Domain of this address:
+		// fetch() goes to it and never back to a route.
+		if (hostname === SITE && !OURS.test(pathname)) return fetch(request);
 		if (request.method !== 'GET' && request.method !== 'HEAD') {
 			return secure(new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } }));
 		}
-		const { pathname } = new URL(request.url);
 		return FEEDS[pathname] ? feed(FEEDS[pathname]) : secure(await env.ASSETS.fetch(request));
 	},
 };
