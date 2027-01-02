@@ -15,6 +15,7 @@
 <link rel="preload" href="/demanda/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/demanda/base.css">
 <link rel="stylesheet" href="/demanda/page.css">
+<link rel="stylesheet" href="/demanda/more.css">
 <link rel="stylesheet" href="/precio/page.css">
 <script src="/precio/app.js" defer></script>
 </head>
@@ -22,55 +23,64 @@
 <header class="wrap top"><a class="brand" href="/">aintonio.dev</a>
 <nav aria-label="Secciones"><a href="/demanda">Demanda</a><a href="/precio" aria-current="page">Precio</a></nav></header>
 <main class="wrap">
-<section class="intro">
+<section class="intro hero">
 <h1>Cuánto va a costar la luz <em>esta semana</em></h1>
-<p class="lead">Previsión del precio mayorista en España, hora a hora y a siete días. Se publica cada domingo, antes de saber ningún precio, y se compara con lo que pasa de verdad.</p>
+<div><table id="pair"></table><p id="pair-note" class="small"></p></div>
+<div class="score" id="score" hidden>
+<div><h2 id="t-score">La oficial y el mejor rival</h2><p class="muted small" id="score-note"></p></div>
+<div><div id="duel"></div>
+<div class="wait"><div class="ticks" id="ticks" role="img"></div><p class="small" id="wait"></p></div></div>
+</div>
 <p id="stale" class="stale" role="status" hidden></p>
-<dl class="now">
-<div><dt>Media prevista de la semana, €/MWh</dt><dd id="mean"></dd><dd class="muted small" id="mean-at"></dd></div>
-<div><dt>Día laborable más barato</dt><dd id="cheap"></dd><dd class="muted small" id="cheap-at"></dd></div>
-<div><dt>Error medio por hora, €/MWh</dt><dd id="error"></dd><dd class="muted small" id="error-at"></dd></div>
-</dl>
 </section>
-<section aria-labelledby="t-chart">
-<div class="bar"><h2 id="t-chart">La semana, hora a hora</h2><div class="picks"><label class="pick">Semana <select id="week"></select></label><label class="pick">Banda <select id="band"></select></label></div></div>
-<ul class="legend" id="legend"></ul>
+<section class="day" aria-labelledby="t-chart">
+<div class="bar"><h2 id="t-chart">La semana, hora a hora</h2><label class="pick">Semana <select id="week"></select></label></div>
+<p id="week-state" class="small state"></p>
 <figure id="chart"></figure>
 <p id="chart-note" class="muted small"></p>
-<details><summary>Ver la media de cada día, modelo a modelo</summary><div class="scroll" id="days-table"></div></details>
+<dl class="now">
+<div><dt>Media de la semana, €/MWh</dt><dd><b id="mean">–</b></dd><dd class="muted small" id="mean-at"></dd></div>
+<div><dt>Laborable más barato</dt><dd><b id="cheap">–</b></dd><dd class="muted small" id="cheap-at"></dd></div>
+<div><dt>Fallo medio por hora, €/MWh</dt><dd><b id="error">–</b></dd><dd class="muted small" id="error-at"></dd></div>
+</dl>
 </section>
-<section aria-labelledby="t-week">
-<h2 id="t-week">Quién acierta más esa semana</h2>
-<p class="lead" id="week-note"></p>
-<div class="scroll" id="week-table"></div>
-<details><summary>Qué significa cada columna</summary>
-<ul class="terms">
-<li><b>Error por hora.</b> Cuánto falla de media, en €/MWh. Cuanto más bajo, mejor.</li>
-<li><b>Frente a copiar.</b> Ese error dividido entre el de copiar los precios de la semana anterior. Por debajo de 1 aporta algo; 0,60 es un 40 % menos de error. En investigación se llama <i>relative MAE</i>.</li>
-<li><b>Ahorro.</b> Lo que se gana comprando el día que eligió el modelo, frente a la media de lunes a viernes. Si es negativo, ese día salió más caro.</li>
-<li><b>Del ahorro posible.</b> 100 % es haber elegido el día más barato.</li>
-</ul></details>
+<section id="aciertos" aria-labelledby="t-hist" hidden>
+<h2 id="t-hist">Quién falló menos cada semana</h2>
+<p class="lead">Cada barra es una semana. Cuanto más larga, más ventaja para quien falló menos.</p>
+<figure id="hist"></figure>
+<p id="read" class="read" aria-live="polite"></p>
+<p id="hist-note" class="muted small lim"></p>
+<div id="all" hidden><h3 class="gap">Todos, en las mismas semanas</h3><p class="muted small lim" id="all-note"></p><div id="rank"></div></div>
 </section>
-<section aria-labelledby="t-band">
-<h2 id="t-band">Cuánto te puedes fiar de la banda</h2>
-<p class="lead">Cada modelo da también un margen. Debería contener el precio real el 80 % de las horas y, a la vez, ser lo más estrecho posible.</p>
-<div class="scroll" id="band-table"></div>
-<p class="muted small">La nota suma el ancho de la banda y diez veces lo que el precio se sale de ella: cuanto más baja, mejor. Así no gana una banda enorme que nunca falla.</p>
+<section aria-labelledby="t-model">
+<h2 id="t-model">Nuestra previsión oficial</h2>
+<p class="lead">La previsión oficial es la v1. Sale cada domingo, antes de saber ningún precio de la semana siguiente. Usa los precios pasados, el tiempo previsto y los futuros, y se combina con LEAR y DNN, los dos métodos con los que también se compara.</p>
+<div class="pair three" id="official"></div>
+<div id="trials" hidden>
+<h3 class="gap">Las aspirantes a sustituirla</h3>
+<p id="trials-best" class="read"></p>
+<p class="muted small lim" id="trials-note"></p>
+<div class="pair three" id="trial"></div>
+</div>
 </section>
-<section aria-labelledby="t-total">
-<h2 id="t-total">El acumulado</h2>
-<p class="lead" id="total-note"></p>
-<div class="scroll" id="total-table"></div>
-<p class="muted small">Acierto relativo: compara cada pareja de modelos solo en las semanas que comparten, así que empezar más tarde ni ayuda ni perjudica. Por debajo de 1 falla menos que el rival típico. OMIP no entra porque da un solo precio para toda la semana.</p>
-<details><summary>Ver el ahorro y las bandas acumuladas</summary><div class="scroll" id="total-more"></div></details>
-</section>
-<section id="como" aria-labelledby="t-how">
-<h2 id="t-how">Con quién se compara</h2>
+<section id="detalle" aria-labelledby="t-more">
+<h2 id="t-more">Más detalle</h2>
+<div class="more">
+<details id="d-lines"><summary><span>Todas las previsiones en un gráfico</span><small></small></summary><div></div></details>
+<details id="d-days"><summary><span>La media de cada día</span><small></small></summary><div></div></details>
+<details id="d-week"><summary><span>Quién falló menos esa semana</span><small></small></summary><div></div></details>
+<details id="d-band"><summary><span>El margen de la previsión</span><small></small></summary><div></div></details>
+<details id="d-total"><summary><span>El acumulado, en números</span><small></small></summary><div></div></details>
+<details id="d-versus"><summary><span>Todas las comparaciones</span><small></small></summary><div></div></details>
+<details id="d-rule"><summary><span>La regla para decidir quién gana</span><small></small></summary><div></div></details>
+<details id="d-how"><summary><span>Con quién se compara</span><small>Dos métodos de la investigación, el mercado de futuros y copiar</small></summary><div>
 <div class="cols">
-<div><h3>LEAR y DNN</h3><p>Los dos métodos de referencia en la investigación sobre precios eléctricos: uno estadístico y otro con redes neuronales. La previsión oficial los combina con nuestro modelo.</p></div>
-<div><h3>OMIP</h3><p>El mercado de futuros. Da un solo precio para toda la semana, así que su error por hora es el de un precio plano. La comparación justa es la de la media semanal.</p></div>
+<div><h3>LEAR y DNN</h3><p>Los dos métodos de referencia en la investigación sobre precios eléctricos: uno estadístico (LEAR) y otro con redes neuronales (DNN). La previsión oficial los combina con nuestro modelo.</p></div>
+<div><h3>OMIP</h3><p>El mercado de futuros. Da un solo precio para toda la semana, así que su fallo por hora es el de un precio plano. La comparación justa es la de la media semanal.</p></div>
 <div><h3>De la v1 a la v4</h3><p>La v1 es la oficial. Las demás están a prueba, y la v3 y la v4 empezaron una semana más tarde. Ninguna sustituye a la oficial antes de doce semanas. Todas quedan guardadas en público antes de saber el resultado.</p></div>
 <div><h3>Copiar la semana pasada</h3><p>La previsión sin esfuerzo: el mismo precio que hace siete días a la misma hora. Un modelo que no falle menos que ella no aporta nada.</p></div>
+</div>
+</div></details>
 </div>
 </section>
 </main>
