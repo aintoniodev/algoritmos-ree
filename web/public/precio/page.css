@@ -1,7 +1,14 @@
 /* Only what /precio adds to /demanda/page.css. */
 .pick{color:var(--muted);font-size:.9rem}
 .pick select{font:inherit;color:var(--fg);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;margin-left:8px}
-.band{fill:var(--ours);opacity:.13}.sub{margin:34px 0 6px}
+.band{fill:var(--ours);opacity:.13}.band.midnight{fill:var(--second);opacity:.2}.band.hour_before{fill:var(--hour)}.band.x1{fill:var(--x1);opacity:.2}
+.l.x4{stroke:var(--muted);stroke-dasharray:1 5}.d.x4{fill:var(--muted)}
+.picks{display:flex;flex-wrap:wrap;gap:10px 20px}
+.now .duo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.now .duo>span{color:var(--muted);font-size:.875rem;white-space:nowrap}
+.now .duo b{font-size:clamp(1.5rem,1.1rem + 1.2vw,2.1rem)}.now>div{min-width:0}
+.terms{max-width:70ch}.terms li{padding:5px 0;color:var(--muted)}.terms b{color:var(--fg);font-weight:600}
+.cols{grid-template-columns:repeat(2,1fr)}.scroll+.small,#band-table{margin-top:20px}
 .best{color:var(--ok);font-weight:600}
 #week-table,#total-table{margin-top:20px}
 h2+.lead{margin-top:16px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
