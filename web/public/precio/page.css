@@ -1,14 +1,15 @@
-/* Only what /precio adds to /demanda/page.css. */
+/* Only what /precio adds to /demanda/page.css and /demanda/more.css, whose look it shares. */
 .pick{color:var(--muted);font-size:.9rem}
 .pick select{font:inherit;color:var(--fg);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;margin-left:8px}
+.ticks{grid-template-columns:repeat(12,1fr)}
+.state{color:var(--fg);margin-top:8px}
 .band{fill:var(--ours);opacity:.13}.band.midnight{fill:var(--second);opacity:.2}.band.hour_before{fill:var(--hour)}.band.x1{fill:var(--x1);opacity:.2}
 .l.x4{stroke:var(--muted);stroke-dasharray:1 5}.d.x4{fill:var(--muted)}
-.picks{display:flex;flex-wrap:wrap;gap:10px 20px}
-.now .duo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.now .duo>span{color:var(--muted);font-size:.875rem;white-space:nowrap}
-.now .duo b{font-size:clamp(1.5rem,1.1rem + 1.2vw,2.1rem)}.now>div{min-width:0}
-.terms{max-width:70ch}.terms li{padding:5px 0;color:var(--muted)}.terms b{color:var(--fg);font-weight:600}
-.cols{grid-template-columns:repeat(2,1fr)}.scroll+.small,#band-table{margin-top:20px}
+.lead-line{stroke:var(--strong);stroke-width:1}
+.slot{fill:none;stroke:var(--strong);stroke-dasharray:3 4}
+.three{grid-template-columns:repeat(3,1fr)}.three .card{display:flex;flex-direction:column}.three .foot{margin-top:auto}
 .best{color:var(--ok);font-weight:600}
-#week-table,#total-table{margin-top:20px}
-h2+.lead{margin-top:16px}
-@media(max-width:700px){.cols{grid-template-columns:1fr}}
+#d-lines .pick{display:inline-block;margin-top:12px}#d-lines .legend li{gap:0}
+.more .cols{grid-template-columns:repeat(2,1fr)}
+@media(max-width:1000px){.three{grid-template-columns:1fr}}
+@media(max-width:700px){.more .cols{grid-template-columns:1fr}.day .pick select{margin-left:4px}}

@@ -3,7 +3,7 @@
 `aintonio.dev/demanda`, servida por un Worker propio (`aintonio-redelectrica`) delante de la web principal, que no se toca.
 
 - `public/demanda.html` y `public/demanda/`: la página, sin compilación ni dependencias. `base.css` y `page.css` los
-  comparte con `/precio`; lo que es solo de esta página va en `more.css`.
+  comparte con `/precio`; lo demás va en `more.css`, que `/precio` también carga.
 - `src/index.js`: sirve las páginas y, en `/demanda/datos.json`, el fichero `datos.json` de la rama `live/web`.
 - Los datos los genera cada hora `tools/web_data.py` en GitHub Actions (`.github/workflows/forecast.yml`).
   Actualizarlos no exige desplegar.
