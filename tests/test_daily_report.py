@@ -65,6 +65,31 @@ def test_a_late_day_is_listed_and_marked_but_never_counted() -> None:
     assert {k: v for k, v in row.items() if k != "by_day"} == {k: v for k, v in without.items() if k != "by_day"}
 
 
+def test_the_rule_count_leaves_out_the_day_scored_apart_and_nothing_else_changes() -> None:
+    p = product(7, mae=500.0, rival=550.0)
+    p.days.index = [dr.APART, *p.days.index[1:]]
+    p.days.iloc[0] = [100.0, 900.0]
+    p.days.iloc[1] = [450.0, 560.0]
+    p.notes = ["Incluye el 24", "Otra"]
+    (before,) = dr.summary([p], {}, NOW, 7)["products"]
+    p.apart = {"day": dr.APART, "late_s": 84, "note": "Incluye el 24"}
+    (row,) = dr.summary([p], {}, NOW, 7)["products"]
+    assert {k: v for k, v in row.items() if k != "rule"} == {k: v for k, v in before.items() if k != "rule"}
+    assert row["rule"]["apart"] == {"day": dr.APART, "late_s": 84} and row["rule"]["notes"] == ["Otra"]
+    (every,), (counted,) = row["versus"], row["rule"]["versus"]
+    assert (every["days"], counted["days"]) == (7, 6)
+    rest = p.days.drop(index=dr.APART)
+    assert counted == {"rival": "REE D+1", **dr.versus.versus(rest["gridfc"], rest["REE D+1"])}
+    assert counted["margin"] != every["margin"]
+
+
+def test_without_a_day_apart_the_rule_count_is_the_whole_count() -> None:
+    p = product(5)
+    p.pairs = {"REE": p.days.rename(columns={"REE D+1": "REE"}).iloc[:3]}
+    (row,) = dr.summary([p], {}, NOW, 7)["products"]
+    assert row["rule"] == {"versus": row["versus"], "apart": None, "notes": []} and row["versus"][0]["days"] == 3
+
+
 def test_the_page_escapes_and_lists_the_problems() -> None:
     text = dr.page([product(7)], {}, ["disco <lleno>"], NOW, 7)
     assert "disco &lt;lleno&gt;" in text and "va bien" in text

@@ -28,7 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pandas as pd
@@ -50,6 +50,7 @@ MIN_RAM_GB = 3.0
 MAX_LOAD = 4.0  # load average per core
 # The 24 December forecast was issued 84 s late; the owner decided before knowing the result to count it apart.
 APART = "2026-12-24"
+APART_LATE_S = 84
 # Backtest, 2021-04 to 2026-11, visible weeks: 95th percentile of the MAE over 7, 14 and 21 consecutive days.
 LIMITS = {
     "vispera": {7: 517.0, 14: 472.0, 21: 452.0},
@@ -79,6 +80,7 @@ class Product:
     hours: dict[int, int] = field(default_factory=dict)  # hours compared at each horizon
     peak: list[dict] = field(default_factory=list)
     band: dict | None = None
+    apart: dict | None = None  # the day scored apart: when, how late, and the note that explains it
 
 
 # ------------------------------------------------------------------ the review
@@ -198,7 +200,11 @@ def score_day_ahead(now: pd.Timestamp) -> Product:
     if APART in p.days.index:
         rest = p.days.drop(index=APART)["gridfc"]
         text = f"{rest.mean():.0f} MW ({len(rest)} días)" if len(rest) > 1 else "aún muy pocos días"
-        p.notes.append(f"Incluye el {spanish(APART)}, emitido 84 s tarde. Sin él, que es la cuenta publicada: {text}.")
+        note = (
+            f"Incluye el {spanish(APART)}, emitido {APART_LATE_S} s tarde. Sin él, que es la cuenta publicada: {text}."
+        )
+        p.notes.append(note)
+        p.apart = {"day": APART, "late_s": APART_LATE_S, "note": note}
     late = [d for d in apart if d != APART]
     if late:
         p.late = D.loc[late]
@@ -401,6 +407,18 @@ def comparisons(p: Product, now: pd.Timestamp) -> list[dict]:
     return sorted(out, key=lambda x: x["rival"] != p.rival)
 
 
+def rule_count(p: Product, now: pd.Timestamp) -> dict:
+    """The same comparisons on the days of the published count only: without the day scored apart."""
+    day = p.apart["day"] if p.apart else None
+    drop = lambda d: d[d.index != day]  # noqa: E731
+    kept = replace(p, days=drop(p.days), pairs={k: drop(d) for k, d in p.pairs.items()})
+    return {
+        "versus": comparisons(kept, now),
+        "apart": {k: p.apart[k] for k in ("day", "late_s")} if p.apart else None,
+        "notes": [n for n in p.notes if not p.apart or n != p.apart["note"]],
+    }
+
+
 def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, every: int) -> dict:
     """The scores without anything about this computer: it is published."""
     num = lambda v: None if pd.isna(v) else round(float(v), 1)  # noqa: E731
@@ -416,6 +434,7 @@ def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, eve
                 "counted": p.counted,
                 "rule_days": RULE_DAYS,
                 "versus": comparisons(p, now),
+                "rule": rule_count(p, now),
                 "peak": p.peak[-60:],
                 "band": p.band,
                 "rival": p.rival,
