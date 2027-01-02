@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-02T15:55:23+01:00",
+ "updated": "2027-01-02T16:49:56+01:00",
  "now": {
-  "at": "2027-01-02T15:45:00+01:00",
-  "mw": 31555
+  "at": "2027-01-02T16:40:00+01:00",
+  "mw": 30701
  },
  "days": [
   {
@@ -14,6 +14,7 @@
      "morning": 25482,
      "midnight": 25311,
      "hour_before": 25476,
+     "hour_before_r3": 25337,
      "ree": 26027
     },
     {
@@ -22,6 +23,7 @@
      "morning": 24492,
      "midnight": 24321,
      "hour_before": 23943,
+     "hour_before_r3": 23927,
      "ree": 24523
     },
     {
@@ -30,6 +32,7 @@
      "morning": 23029,
      "midnight": 22954,
      "hour_before": 22982,
+     "hour_before_r3": 22965,
      "ree": 23078
     },
     {
@@ -38,6 +41,7 @@
      "morning": 21657,
      "midnight": 21615,
      "hour_before": 21934,
+     "hour_before_r3": 21999,
      "ree": 21866
     },
     {
@@ -46,6 +50,7 @@
      "morning": 20816,
      "midnight": 20752,
      "hour_before": 21210,
+     "hour_before_r3": 21249,
      "ree": 21226
     },
     {
@@ -54,6 +59,7 @@
      "morning": 20538,
      "midnight": 20381,
      "hour_before": 20777,
+     "hour_before_r3": 20818,
      "ree": 20834
     },
     {
@@ -62,6 +68,7 @@
      "morning": 20673,
      "midnight": 20555,
      "hour_before": 20688,
+     "hour_before_r3": 20734,
      "ree": 21212
     },
     {
@@ -70,6 +77,7 @@
      "morning": 21191,
      "midnight": 21102,
      "hour_before": 21530,
+     "hour_before_r3": 21384,
      "ree": 21972
     },
     {
@@ -78,6 +86,7 @@
      "morning": 21564,
      "midnight": 21455,
      "hour_before": 21756,
+     "hour_before_r3": 21664,
      "ree": 22264
     },
     {
@@ -86,6 +95,7 @@
      "morning": 22837,
      "midnight": 22653,
      "hour_before": 22793,
+     "hour_before_r3": 22767,
      "ree": 23908
     },
     {
@@ -94,6 +104,7 @@
      "morning": 25578,
      "midnight": 25202,
      "hour_before": 25186,
+     "hour_before_r3": 25192,
      "ree": 26656
     },
     {
@@ -102,6 +113,7 @@
      "morning": 27157,
      "midnight": 26755,
      "hour_before": 26478,
+     "hour_before_r3": 26552,
      "ree": 28165
     },
     {
@@ -110,6 +122,7 @@
      "morning": 27883,
      "midnight": 27548,
      "hour_before": 27358,
+     "hour_before_r3": 27278,
      "ree": 28689
     },
     {
@@ -118,6 +131,7 @@
      "morning": 28609,
      "midnight": 28292,
      "hour_before": 28100,
+     "hour_before_r3": 28100,
      "ree": 29550
     },
     {
@@ -126,6 +140,7 @@
      "morning": 28917,
      "midnight": 28686,
      "hour_before": 28463,
+     "hour_before_r3": 28474,
      "ree": 29910
     },
     {
@@ -134,6 +149,7 @@
      "morning": 27991,
      "midnight": 27749,
      "hour_before": 27882,
+     "hour_before_r3": 27897,
      "ree": 28949
     },
     {
@@ -142,6 +158,7 @@
      "morning": 27160,
      "midnight": 26956,
      "hour_before": 27284,
+     "hour_before_r3": 27112,
      "ree": 27932
     },
     {
@@ -150,6 +167,7 @@
      "morning": 26913,
      "midnight": 26811,
      "hour_before": 27214,
+     "hour_before_r3": 27191,
      "ree": 27677
     },
     {
@@ -158,6 +176,7 @@
      "morning": 28457,
      "midnight": 28356,
      "hour_before": 28839,
+     "hour_before_r3": 28959,
      "ree": 29170
     },
     {
@@ -166,6 +185,7 @@
      "morning": 29456,
      "midnight": 29310,
      "hour_before": 29949,
+     "hour_before_r3": 29866,
      "ree": 30623
     },
     {
@@ -174,6 +194,7 @@
      "morning": 30319,
      "midnight": 30145,
      "hour_before": 30908,
+     "hour_before_r3": 30774,
      "ree": 31501
     },
     {
@@ -182,6 +203,7 @@
      "morning": 30555,
      "midnight": 30404,
      "hour_before": 31004,
+     "hour_before_r3": 30938,
      "ree": 31493
     },
     {
@@ -190,6 +212,7 @@
      "morning": 29078,
      "midnight": 28936,
      "hour_before": 29253,
+     "hour_before_r3": 29332,
      "ree": 30202
     },
     {
@@ -198,9 +221,14 @@
      "morning": 26714,
      "midnight": 26533,
      "hour_before": 26889,
+     "hour_before_r3": 26984,
      "ree": 27759
     }
-   ]
+   ],
+   "issued": {
+    "morning": "2026-12-31T11:23:26+01:00",
+    "midnight": "2026-12-31T23:50:18+01:00"
+   }
   },
   {
    "day": "2027-01-02",
@@ -211,6 +239,7 @@
      "morning": 24783,
      "midnight": 24845,
      "hour_before": 24894,
+     "hour_before_r3": 24836,
      "ree": 25210
     },
     {
@@ -219,6 +248,7 @@
      "morning": 22692,
      "midnight": 22783,
      "hour_before": 22856,
+     "hour_before_r3": 22870,
      "ree": 23187
     },
     {
@@ -227,6 +257,7 @@
      "morning": 21418,
      "midnight": 21524,
      "hour_before": 21599,
+     "hour_before_r3": 21640,
      "ree": 21836
     },
     {
@@ -235,6 +266,7 @@
      "morning": 20649,
      "midnight": 20797,
      "hour_before": 20752,
+     "hour_before_r3": 20696,
      "ree": 20971
     },
     {
@@ -243,6 +275,7 @@
      "morning": 20266,
      "midnight": 20413,
      "hour_before": 20266,
+     "hour_before_r3": 20264,
      "ree": 20634
     },
     {
@@ -251,6 +284,7 @@
      "morning": 20466,
      "midnight": 20616,
      "hour_before": 20436,
+     "hour_before_r3": 20441,
      "ree": 20695
     },
     {
@@ -259,6 +293,7 @@
      "morning": 21630,
      "midnight": 21846,
      "hour_before": 21669,
+     "hour_before_r3": 21730,
      "ree": 21704
     },
     {
@@ -267,6 +302,7 @@
      "morning": 23159,
      "midnight": 23346,
      "hour_before": 23385,
+     "hour_before_r3": 23412,
      "ree": 23227
     },
     {
@@ -275,6 +311,7 @@
      "morning": 24935,
      "midnight": 25128,
      "hour_before": 25268,
+     "hour_before_r3": 25283,
      "ree": 24918
     },
     {
@@ -283,6 +320,7 @@
      "morning": 27738,
      "midnight": 27834,
      "hour_before": 28076,
+     "hour_before_r3": 27980,
      "ree": 27942
     },
     {
@@ -291,6 +329,7 @@
      "morning": 30375,
      "midnight": 30382,
      "hour_before": 30351,
+     "hour_before_r3": 30517,
      "ree": 30720
     },
     {
@@ -299,6 +338,7 @@
      "morning": 31586,
      "midnight": 31546,
      "hour_before": 31418,
+     "hour_before_r3": 31538,
      "ree": 31832
     },
     {
@@ -307,6 +347,7 @@
      "morning": 32157,
      "midnight": 32061,
      "hour_before": 32092,
+     "hour_before_r3": 32122,
      "ree": 32350
     },
     {
@@ -315,6 +356,7 @@
      "morning": 32955,
      "midnight": 32799,
      "hour_before": 32433,
+     "hour_before_r3": 32463,
      "ree": 32521
     },
     {
@@ -323,15 +365,17 @@
      "morning": 33410,
      "midnight": 33339,
      "hour_before": 32674,
+     "hour_before_r3": 32753,
      "ree": 32762
     },
     {
      "hour": "15:00",
-     "real": null,
+     "real": 31692,
      "morning": 32310,
      "midnight": 32374,
      "hour_before": 31642,
-     "ree": 31970
+     "hour_before_r3": 31743,
+     "ree": 32023
     },
     {
      "hour": "16:00",
@@ -339,6 +383,7 @@
      "morning": 31140,
      "midnight": 31261,
      "hour_before": 30929,
+     "hour_before_r3": 30793,
      "ree": 31260
     },
     {
@@ -347,6 +392,7 @@
      "morning": 30715,
      "midnight": 30954,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 30324
     },
     {
@@ -355,6 +401,7 @@
      "morning": 31968,
      "midnight": 32320,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 31216
     },
     {
@@ -363,6 +410,7 @@
      "morning": 32606,
      "midnight": 33012,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 31936
     },
     {
@@ -371,6 +419,7 @@
      "morning": 33197,
      "midnight": 33517,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 32521
     },
     {
@@ -379,6 +428,7 @@
      "morning": 33073,
      "midnight": 33317,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 32472
     },
     {
@@ -387,6 +437,7 @@
      "morning": 31151,
      "midnight": 31361,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 30549
     },
     {
@@ -395,9 +446,14 @@
      "morning": 28751,
      "midnight": 28852,
      "hour_before": null,
+     "hour_before_r3": null,
      "ree": 28115
     }
-   ]
+   ],
+   "issued": {
+    "morning": "2027-01-01T09:51:38+01:00",
+    "midnight": "2027-01-01T23:50:17+01:00"
+   }
   },
   {
    "day": "2027-01-03",
@@ -408,7 +464,10 @@
      "morning": 26369,
      "midnight": null,
      "hour_before": null,
-     "ree": 26206
+     "hour_before_r3": null,
+     "ree": 26206,
+     "lo": 25995,
+     "hi": 26740
     },
     {
      "hour": "01:00",
@@ -416,7 +475,10 @@
      "morning": 24236,
      "midnight": null,
      "hour_before": null,
-     "ree": 24226
+     "hour_before_r3": null,
+     "ree": 24226,
+     "lo": 23874,
+     "hi": 24584
     },
     {
      "hour": "02:00",
@@ -424,7 +486,10 @@
      "morning": 22738,
      "midnight": null,
      "hour_before": null,
-     "ree": 22827
+     "hour_before_r3": null,
+     "ree": 22827,
+     "lo": 22379,
+     "hi": 23076
     },
     {
      "hour": "03:00",
@@ -432,7 +497,10 @@
      "morning": 21784,
      "midnight": null,
      "hour_before": null,
-     "ree": 21938
+     "hour_before_r3": null,
+     "ree": 21938,
+     "lo": 21434,
+     "hi": 22111
     },
     {
      "hour": "04:00",
@@ -440,7 +508,10 @@
      "morning": 21370,
      "midnight": null,
      "hour_before": null,
-     "ree": 21576
+     "hour_before_r3": null,
+     "ree": 21576,
+     "lo": 21028,
+     "hi": 21694
     },
     {
      "hour": "05:00",
@@ -448,7 +519,10 @@
      "morning": 21439,
      "midnight": null,
      "hour_before": null,
-     "ree": 21655
+     "hour_before_r3": null,
+     "ree": 21655,
+     "lo": 21102,
+     "hi": 21778
     },
     {
      "hour": "06:00",
@@ -456,7 +530,10 @@
      "morning": 22132,
      "midnight": null,
      "hour_before": null,
-     "ree": 22286
+     "hour_before_r3": null,
+     "ree": 22286,
+     "lo": 21764,
+     "hi": 22546
     },
     {
      "hour": "07:00",
@@ -464,7 +541,10 @@
      "morning": 23233,
      "midnight": null,
      "hour_before": null,
-     "ree": 23543
+     "hour_before_r3": null,
+     "ree": 23543,
+     "lo": 22807,
+     "hi": 23717
     },
     {
      "hour": "08:00",
@@ -472,7 +552,10 @@
      "morning": 24510,
      "midnight": null,
      "hour_before": null,
-     "ree": 24956
+     "hour_before_r3": null,
+     "ree": 24956,
+     "lo": 24012,
+     "hi": 25050
     },
     {
      "hour": "09:00",
@@ -480,7 +563,10 @@
      "morning": 26864,
      "midnight": null,
      "hour_before": null,
-     "ree": 27603
+     "hour_before_r3": null,
+     "ree": 27603,
+     "lo": 26317,
+     "hi": 27437
     },
     {
      "hour": "10:00",
@@ -488,7 +574,10 @@
      "morning": 29585,
      "midnight": null,
      "hour_before": null,
-     "ree": 30162
+     "hour_before_r3": null,
+     "ree": 30162,
+     "lo": 28947,
+     "hi": 30219
     },
     {
      "hour": "11:00",
@@ -496,7 +585,10 @@
      "morning": 30889,
      "midnight": null,
      "hour_before": null,
-     "ree": 31740
+     "hour_before_r3": null,
+     "ree": 31740,
+     "lo": 30191,
+     "hi": 31584
     },
     {
      "hour": "12:00",
@@ -504,7 +596,10 @@
      "morning": 31417,
      "midnight": null,
      "hour_before": null,
-     "ree": 31912
+     "hour_before_r3": null,
+     "ree": 31912,
+     "lo": 30687,
+     "hi": 32113
     },
     {
      "hour": "13:00",
@@ -512,7 +607,10 @@
      "morning": 32288,
      "midnight": null,
      "hour_before": null,
-     "ree": 32725
+     "hour_before_r3": null,
+     "ree": 32725,
+     "lo": 31513,
+     "hi": 33035
     },
     {
      "hour": "14:00",
@@ -520,7 +618,10 @@
      "morning": 32785,
      "midnight": null,
      "hour_before": null,
-     "ree": 32974
+     "hour_before_r3": null,
+     "ree": 32974,
+     "lo": 32029,
+     "hi": 33561
     },
     {
      "hour": "15:00",
@@ -528,7 +629,10 @@
      "morning": 31711,
      "midnight": null,
      "hour_before": null,
-     "ree": 32115
+     "hour_before_r3": null,
+     "ree": 32122,
+     "lo": 30965,
+     "hi": 32491
     },
     {
      "hour": "16:00",
@@ -536,7 +640,10 @@
      "morning": 30675,
      "midnight": null,
      "hour_before": null,
-     "ree": 31159
+     "hour_before_r3": null,
+     "ree": 31159,
+     "lo": 29963,
+     "hi": 31429
     },
     {
      "hour": "17:00",
@@ -544,7 +651,10 @@
      "morning": 30410,
      "midnight": null,
      "hour_before": null,
-     "ree": 30816
+     "hour_before_r3": null,
+     "ree": 30816,
+     "lo": 29750,
+     "hi": 31130
     },
     {
      "hour": "18:00",
@@ -552,7 +662,10 @@
      "morning": 31794,
      "midnight": null,
      "hour_before": null,
-     "ree": 31995
+     "hour_before_r3": null,
+     "ree": 31995,
+     "lo": 31184,
+     "hi": 32487
     },
     {
      "hour": "19:00",
@@ -560,7 +673,10 @@
      "morning": 32700,
      "midnight": null,
      "hour_before": null,
-     "ree": 33064
+     "hour_before_r3": null,
+     "ree": 33064,
+     "lo": 32116,
+     "hi": 33378
     },
     {
      "hour": "20:00",
@@ -568,7 +684,10 @@
      "morning": 33565,
      "midnight": null,
      "hour_before": null,
-     "ree": 33959
+     "hour_before_r3": null,
+     "ree": 33959,
+     "lo": 32983,
+     "hi": 34205
     },
     {
      "hour": "21:00",
@@ -576,7 +695,10 @@
      "morning": 33333,
      "midnight": null,
      "hour_before": null,
-     "ree": 33652
+     "hour_before_r3": null,
+     "ree": 33652,
+     "lo": 32757,
+     "hi": 33912
     },
     {
      "hour": "22:00",
@@ -584,7 +706,10 @@
      "morning": 31392,
      "midnight": null,
      "hour_before": null,
-     "ree": 31536
+     "hour_before_r3": null,
+     "ree": 31536,
+     "lo": 30852,
+     "hi": 31914
     },
     {
      "hour": "23:00",
@@ -592,9 +717,16 @@
      "morning": 28716,
      "midnight": null,
      "hour_before": null,
-     "ree": 28683
+     "hour_before_r3": null,
+     "ree": 28683,
+     "lo": 28216,
+     "hi": 29204
     }
-   ]
+   ],
+   "issued": {
+    "morning": "2027-01-02T09:51:32+01:00",
+    "midnight": null
+   }
   }
  ],
  "next": {
@@ -627,12 +759,131 @@
   ]
  },
  "scores": {
-  "scored_at": "2027-01-02T12:18:32+01:00",
+  "scored_at": "2027-01-02T16:49:32+01:00",
   "every": 7,
   "products": [
    {
     "key": "vispera",
     "title": "Previsión de las 09:50",
+    "role": "oficial",
+    "counted": 6,
+    "rule_days": 30,
+    "versus": [
+     {
+      "rival": "REE D+1",
+      "days": 7,
+      "error": 475.7,
+      "rival_error": 569.1,
+      "skill": 0.164,
+      "margin": [
+       -389.2,
+       576.1
+      ],
+      "verdict": "aún no se sabe"
+     },
+     {
+      "rival": "OpenSTEF",
+      "days": 7,
+      "error": 475.7,
+      "rival_error": 1259.3,
+      "skill": 0.622,
+      "margin": [
+       -138.1,
+       1705.2
+      ],
+      "verdict": "aún no se sabe"
+     },
+     {
+      "rival": "modelo anterior",
+      "days": 7,
+      "error": 475.7,
+      "rival_error": 469.1,
+      "skill": -0.014,
+      "margin": [
+       -71.9,
+       58.7
+      ],
+      "verdict": "aún no se sabe"
+     }
+    ],
+    "peak": [
+     {
+      "day": "2026-12-24",
+      "real": 35288,
+      "real_hour": "11:00",
+      "ours": 34912,
+      "ours_hour": "10:00",
+      "ree": 34127,
+      "ree_hour": "11:00"
+     },
+     {
+      "day": "2026-12-26",
+      "real": 32373,
+      "real_hour": "21:00",
+      "ours": 31962,
+      "ours_hour": "20:00",
+      "ree": 31399,
+      "ree_hour": "20:00"
+     },
+     {
+      "day": "2026-12-27",
+      "real": 33068,
+      "real_hour": "21:00",
+      "ours": 33431,
+      "ours_hour": "20:00",
+      "ree": 32236,
+      "ree_hour": "20:00"
+     },
+     {
+      "day": "2026-12-28",
+      "real": 35974,
+      "real_hour": "20:00",
+      "ours": 37176,
+      "ours_hour": "20:00",
+      "ree": 36216,
+      "ree_hour": "20:00"
+     },
+     {
+      "day": "2026-12-29",
+      "real": 35835,
+      "real_hour": "20:00",
+      "ours": 36721,
+      "ours_hour": "20:00",
+      "ree": 36501,
+      "ree_hour": "20:00"
+     },
+     {
+      "day": "2026-12-30",
+      "real": 35807,
+      "real_hour": "20:00",
+      "ours": 36092,
+      "ours_hour": "20:00",
+      "ree": 36305,
+      "ree_hour": "11:00"
+     },
+     {
+      "day": "2026-12-31",
+      "real": 33574,
+      "real_hour": "19:00",
+      "ours": 33954,
+      "ours_hour": "11:00",
+      "ree": 33833,
+      "ree_hour": "19:00"
+     }
+    ],
+    "band": {
+     "promised": 0.8,
+     "from": "2027-01-03",
+     "tests": {
+      "hit": 0.772,
+      "width": 1053,
+      "hours": 32165
+     },
+     "days": 0,
+     "hours": 0,
+     "hit": null,
+     "width": null
+    },
     "rival": "REE D+1",
     "days": 7,
     "error": 475.7,
@@ -725,6 +976,25 @@
    {
     "key": "medianoche",
     "title": "Previsión de medianoche",
+    "role": "a prueba",
+    "counted": 1,
+    "rule_days": 30,
+    "versus": [
+     {
+      "rival": "la de las 09:50",
+      "days": 8,
+      "error": 381.5,
+      "rival_error": 465.3,
+      "skill": 0.18,
+      "margin": [
+       -46.0,
+       213.6
+      ],
+      "verdict": "aún no se sabe"
+     }
+    ],
+    "peak": [],
+    "band": null,
     "rival": "la de las 09:50",
     "days": 8,
     "error": 381.5,
@@ -792,14 +1062,33 @@
    {
     "key": "rich",
     "title": "Intradía rich, a 1 hora",
+    "role": "oficial",
+    "counted": 11,
+    "rule_days": 30,
+    "versus": [
+     {
+      "rival": "REE",
+      "days": 9,
+      "error": 136.7,
+      "rival_error": 273.7,
+      "skill": 0.501,
+      "margin": [
+       23.9,
+       250.2
+      ],
+      "verdict": "falla menos"
+     }
+    ],
+    "peak": [],
+    "band": null,
     "rival": "REE",
     "days": 10,
-    "error": 131.5,
-    "rival_error": 281.3,
+    "error": 135.1,
+    "rival_error": 275.6,
     "state": "bien",
-    "why": "150 MW mejor que REE y dentro de lo normal",
-    "on_time": 259,
-    "issued": 260,
+    "why": "141 MW mejor que REE y dentro de lo normal",
+    "on_time": 263,
+    "issued": 264,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -873,58 +1162,83 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 82.3,
-      "REE": 349.3,
+      "gridfc": 119.0,
+      "REE": 293.0,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 133.3,
-      "rival": 277.3
+      "gridfc": 135.3,
+      "rival": 274.1,
+      "hours": 176
      },
      {
       "h": 2,
-      "gridfc": 194.8,
-      "rival": 327.4
+      "gridfc": 200.0,
+      "rival": 321.8,
+      "hours": 174
      },
      {
       "h": 3,
-      "gridfc": 240.0,
-      "rival": 354.1
+      "gridfc": 248.0,
+      "rival": 352.6,
+      "hours": 165
      },
      {
       "h": 4,
-      "gridfc": 276.7,
-      "rival": 365.9
+      "gridfc": 288.3,
+      "rival": 369.4,
+      "hours": 156
      },
      {
       "h": 5,
-      "gridfc": 301.7,
-      "rival": 381.9
+      "gridfc": 313.9,
+      "rival": 383.4,
+      "hours": 147
      },
      {
       "h": 6,
-      "gridfc": 324.2,
-      "rival": 396.8
+      "gridfc": 336.2,
+      "rival": 392.8,
+      "hours": 139
      }
     ]
    },
    {
     "key": "r3",
     "title": "Intradía r3, a 1 hora",
+    "role": "a prueba",
+    "counted": 1,
+    "rule_days": 30,
+    "versus": [
+     {
+      "rival": "rich",
+      "days": 16,
+      "error": 136.4,
+      "rival_error": 134.1,
+      "skill": -0.017,
+      "margin": [
+       -22.0,
+       17.4
+      ],
+      "verdict": "aún no se sabe"
+     }
+    ],
+    "peak": [],
+    "band": null,
     "rival": "rich",
     "days": 17,
-    "error": 132.7,
-    "rival_error": 131.1,
+    "error": 135.6,
+    "rival_error": 133.2,
     "state": "vigilar",
     "why": "va 2 MW peor que rich",
-    "on_time": 378,
-    "issued": 380,
+    "on_time": 382,
+    "issued": 384,
     "next_review": 21,
     "notes": [
-     "En ensayo hasta el 1 de enero."
+     "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
     ],
     "by_day": [
      {
@@ -1025,41 +1339,47 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 73.6,
-      "rich": 82.3,
+      "gridfc": 121.8,
+      "rich": 119.0,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 134.3,
-      "rival": 132.6
+      "gridfc": 135.6,
+      "rival": 133.5,
+      "hours": 381
      },
      {
       "h": 2,
-      "gridfc": 209.2,
-      "rival": 195.8
+      "gridfc": 212.4,
+      "rival": 198.1,
+      "hours": 380
      },
      {
       "h": 3,
-      "gridfc": 246.7,
-      "rival": 238.4
+      "gridfc": 251.2,
+      "rival": 241.9,
+      "hours": 379
      },
      {
       "h": 4,
-      "gridfc": 277.1,
-      "rival": 265.2
+      "gridfc": 283.2,
+      "rival": 270.1,
+      "hours": 378
      },
      {
       "h": 5,
-      "gridfc": 295.2,
-      "rival": 282.8
+      "gridfc": 301.8,
+      "rival": 287.7,
+      "hours": 377
      },
      {
       "h": 6,
-      "gridfc": 311.1,
-      "rival": 291.1
+      "gridfc": 317.7,
+      "rival": 295.9,
+      "hours": 376
      }
     ]
    }
