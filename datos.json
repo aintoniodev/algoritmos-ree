@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-02T11:55:21+01:00",
+ "updated": "2027-01-02T12:18:57+01:00",
  "now": {
-  "at": "2027-01-02T11:45:00+01:00",
-  "mw": 31576
+  "at": "2027-01-02T12:10:00+01:00",
+  "mw": 31685
  },
  "days": [
   {
@@ -295,11 +295,11 @@
     },
     {
      "hour": "11:00",
-     "real": null,
+     "real": 31474,
      "morning": 31586,
      "midnight": 31546,
      "hour_before": 31418,
-     "ree": 31691
+     "ree": 31832
     },
     {
      "hour": "12:00",
@@ -496,7 +496,7 @@
      "morning": 30889,
      "midnight": null,
      "hour_before": null,
-     "ree": 31723
+     "ree": 31740
     },
     {
      "hour": "12:00",
@@ -627,7 +627,7 @@
   ]
  },
  "scores": {
-  "scored_at": "2027-01-02T10:15:19+01:00",
+  "scored_at": "2027-01-02T12:18:32+01:00",
   "every": 7,
   "products": [
    {
@@ -652,49 +652,72 @@
       "gridfc": 297.8,
       "OpenSTEF": 1320.5,
       "modelo anterior": 299.4,
-      "REE D+1": 646.3
+      "REE D+1": 646.3,
+      "late": false
+     },
+     {
+      "day": "2026-12-25",
+      "gridfc": 378.6,
+      "OpenSTEF": 1051.0,
+      "modelo anterior": 376.8,
+      "REE D+1": 547.3,
+      "late": true
      },
      {
       "day": "2026-12-26",
       "gridfc": 297.8,
       "OpenSTEF": 1416.7,
       "modelo anterior": 353.5,
-      "REE D+1": 522.0
+      "REE D+1": 522.0,
+      "late": false
      },
      {
       "day": "2026-12-27",
       "gridfc": 392.7,
       "OpenSTEF": 1926.2,
       "modelo anterior": 381.2,
-      "REE D+1": 832.9
+      "REE D+1": 832.9,
+      "late": false
      },
      {
       "day": "2026-12-28",
       "gridfc": 802.6,
       "OpenSTEF": 1457.8,
       "modelo anterior": 823.3,
-      "REE D+1": 449.3
+      "REE D+1": 449.3,
+      "late": false
      },
      {
       "day": "2026-12-29",
       "gridfc": 781.5,
       "OpenSTEF": 781.3,
       "modelo anterior": 735.5,
-      "REE D+1": 676.3
+      "REE D+1": 676.3,
+      "late": false
      },
      {
       "day": "2026-12-30",
       "gridfc": 293.6,
       "OpenSTEF": 547.6,
       "modelo anterior": 277.6,
-      "REE D+1": 275.9
+      "REE D+1": 275.9,
+      "late": false
      },
      {
       "day": "2026-12-31",
       "gridfc": 463.9,
       "OpenSTEF": 1364.8,
       "modelo anterior": 413.2,
-      "REE D+1": 581.2
+      "REE D+1": 581.2,
+      "late": false
+     },
+     {
+      "day": "2027-01-01",
+      "gridfc": 311.6,
+      "OpenSTEF": 662.4,
+      "modelo anterior": 336.4,
+      "REE D+1": 689.2,
+      "late": true
      }
     ],
     "by_horizon": []
@@ -718,42 +741,50 @@
      {
       "day": "2026-12-25",
       "gridfc": 423.0,
-      "la de las 09:50": 378.6
+      "la de las 09:50": 378.6,
+      "late": false
      },
      {
       "day": "2026-12-26",
       "gridfc": 189.3,
-      "la de las 09:50": 297.8
+      "la de las 09:50": 297.8,
+      "late": false
      },
      {
       "day": "2026-12-27",
       "gridfc": 337.9,
-      "la de las 09:50": 392.7
+      "la de las 09:50": 392.7,
+      "late": false
      },
      {
       "day": "2026-12-28",
       "gridfc": 654.4,
-      "la de las 09:50": 802.6
+      "la de las 09:50": 802.6,
+      "late": false
      },
      {
       "day": "2026-12-29",
       "gridfc": 559.1,
-      "la de las 09:50": 781.5
+      "la de las 09:50": 781.5,
+      "late": false
      },
      {
       "day": "2026-12-30",
       "gridfc": 237.3,
-      "la de las 09:50": 293.6
+      "la de las 09:50": 293.6,
+      "late": false
      },
      {
       "day": "2026-12-31",
       "gridfc": 333.5,
-      "la de las 09:50": 463.9
+      "la de las 09:50": 463.9,
+      "late": false
      },
      {
       "day": "2027-01-01",
       "gridfc": 317.5,
-      "la de las 09:50": 311.6
+      "la de las 09:50": 311.6,
+      "late": false
      }
     ],
     "by_horizon": []
@@ -763,12 +794,12 @@
     "title": "Intradía rich, a 1 hora",
     "rival": "REE",
     "days": 10,
-    "error": 132.5,
-    "rival_error": 274.1,
+    "error": 131.5,
+    "rival_error": 281.3,
     "state": "bien",
-    "why": "142 MW mejor que REE y dentro de lo normal",
-    "on_time": 257,
-    "issued": 258,
+    "why": "150 MW mejor que REE y dentro de lo normal",
+    "on_time": 259,
+    "issued": 260,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -777,94 +808,106 @@
      {
       "day": "2026-12-22",
       "gridfc": 131.9,
-      "REE": 197.4
+      "REE": 197.4,
+      "late": false
      },
      {
       "day": "2026-12-23",
       "gridfc": 142.5,
-      "REE": 370.2
+      "REE": 370.2,
+      "late": false
      },
      {
       "day": "2026-12-24",
       "gridfc": 119.1,
-      "REE": 378.7
+      "REE": 378.7,
+      "late": false
      },
      {
       "day": "2026-12-25",
       "gridfc": 131.3,
-      "REE": 214.1
+      "REE": 214.1,
+      "late": false
      },
      {
       "day": "2026-12-26",
       "gridfc": 102.8,
-      "REE": null
+      "REE": null,
+      "late": false
      },
      {
       "day": "2026-12-27",
       "gridfc": 137.3,
-      "REE": null
+      "REE": null,
+      "late": false
      },
      {
       "day": "2026-12-28",
       "gridfc": 154.5,
-      "REE": 266.1
+      "REE": 266.1,
+      "late": false
      },
      {
       "day": "2026-12-29",
       "gridfc": 137.9,
-      "REE": 289.8
+      "REE": 289.8,
+      "late": false
      },
      {
       "day": "2026-12-30",
       "gridfc": 153.9,
-      "REE": 151.8
+      "REE": 151.8,
+      "late": false
      },
      {
       "day": "2026-12-31",
       "gridfc": 130.6,
-      "REE": 344.4
+      "REE": 344.4,
+      "late": false
      },
      {
       "day": "2027-01-01",
       "gridfc": 130.6,
-      "REE": 250.9
+      "REE": 250.9,
+      "late": false
      },
      {
       "day": "2027-01-02",
-      "gridfc": 92.3,
-      "REE": 277.2
+      "gridfc": 82.3,
+      "REE": 349.3,
+      "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 134.4,
-      "rival": 272.6
+      "gridfc": 133.3,
+      "rival": 277.3
      },
      {
       "h": 2,
-      "gridfc": 195.8,
-      "rival": 322.7
+      "gridfc": 194.8,
+      "rival": 327.4
      },
      {
       "h": 3,
-      "gridfc": 241.7,
-      "rival": 350.4
+      "gridfc": 240.0,
+      "rival": 354.1
      },
      {
       "h": 4,
-      "gridfc": 279.5,
-      "rival": 367.6
+      "gridfc": 276.7,
+      "rival": 365.9
      },
      {
       "h": 5,
-      "gridfc": 305.3,
-      "rival": 385.3
+      "gridfc": 301.7,
+      "rival": 381.9
      },
      {
       "h": 6,
-      "gridfc": 327.2,
-      "rival": 400.9
+      "gridfc": 324.2,
+      "rival": 396.8
      }
     ]
    },
@@ -873,12 +916,12 @@
     "title": "Intradía r3, a 1 hora",
     "rival": "rich",
     "days": 17,
-    "error": 132.3,
-    "rival_error": 131.7,
+    "error": 132.7,
+    "rival_error": 131.1,
     "state": "vigilar",
-    "why": "va 1 MW peor que rich",
-    "on_time": 376,
-    "issued": 378,
+    "why": "va 2 MW peor que rich",
+    "on_time": 378,
+    "issued": 380,
     "next_review": 21,
     "notes": [
      "En ensayo hasta el 1 de enero."
@@ -887,119 +930,136 @@
      {
       "day": "2026-12-17",
       "gridfc": 121.8,
-      "rich": 120.7
+      "rich": 120.7,
+      "late": false
      },
      {
       "day": "2026-12-18",
       "gridfc": 151.2,
-      "rich": 142.5
+      "rich": 142.5,
+      "late": false
      },
      {
       "day": "2026-12-19",
       "gridfc": 116.7,
-      "rich": 133.2
+      "rich": 133.2,
+      "late": false
      },
      {
       "day": "2026-12-20",
       "gridfc": 147.0,
-      "rich": 134.4
+      "rich": 134.4,
+      "late": false
      },
      {
       "day": "2026-12-21",
       "gridfc": 146.4,
-      "rich": 142.5
+      "rich": 142.5,
+      "late": false
      },
      {
       "day": "2026-12-22",
       "gridfc": 125.1,
-      "rich": 131.9
+      "rich": 131.9,
+      "late": false
      },
      {
       "day": "2026-12-23",
       "gridfc": 128.9,
-      "rich": 142.5
+      "rich": 142.5,
+      "late": false
      },
      {
       "day": "2026-12-24",
       "gridfc": 176.0,
-      "rich": 119.1
+      "rich": 119.1,
+      "late": false
      },
      {
       "day": "2026-12-25",
       "gridfc": 179.9,
-      "rich": 131.3
+      "rich": 131.3,
+      "late": false
      },
      {
       "day": "2026-12-26",
       "gridfc": 98.1,
-      "rich": 102.8
+      "rich": 102.8,
+      "late": false
      },
      {
       "day": "2026-12-27",
       "gridfc": 112.5,
-      "rich": 137.3
+      "rich": 137.3,
+      "late": false
      },
      {
       "day": "2026-12-28",
       "gridfc": 150.7,
-      "rich": 154.5
+      "rich": 154.5,
+      "late": false
      },
      {
       "day": "2026-12-29",
       "gridfc": 139.3,
-      "rich": 137.9
+      "rich": 137.9,
+      "late": false
      },
      {
       "day": "2026-12-30",
       "gridfc": 147.4,
-      "rich": 153.9
+      "rich": 153.9,
+      "late": false
      },
      {
       "day": "2026-12-31",
       "gridfc": 135.5,
-      "rich": 130.6
+      "rich": 130.6,
+      "late": false
      },
      {
       "day": "2027-01-01",
       "gridfc": 106.2,
-      "rich": 130.6
+      "rich": 130.6,
+      "late": false
      },
      {
       "day": "2027-01-02",
-      "gridfc": 66.4,
-      "rich": 92.3
+      "gridfc": 73.6,
+      "rich": 82.3,
+      "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 134.5,
-      "rival": 133.1
+      "gridfc": 134.3,
+      "rival": 132.6
      },
      {
       "h": 2,
-      "gridfc": 209.0,
-      "rival": 196.2
+      "gridfc": 209.2,
+      "rival": 195.8
      },
      {
       "h": 3,
-      "gridfc": 246.2,
-      "rival": 239.1
+      "gridfc": 246.7,
+      "rival": 238.4
      },
      {
       "h": 4,
-      "gridfc": 277.0,
-      "rival": 266.3
+      "gridfc": 277.1,
+      "rival": 265.2
      },
      {
       "h": 5,
-      "gridfc": 295.9,
-      "rival": 284.0
+      "gridfc": 295.2,
+      "rival": 282.8
      },
      {
       "h": 6,
-      "gridfc": 312.1,
-      "rival": 292.0
+      "gridfc": 311.1,
+      "rival": 291.1
      }
     ]
    }
