@@ -13,9 +13,9 @@
     "run_worker_first": true
   },
   "routes": [
-    { "pattern": "aintonio.dev/demanda", "zone_name": "aintonio.dev" },
-    { "pattern": "aintonio.dev/demanda/*", "zone_name": "aintonio.dev" },
-    { "pattern": "aintonio.dev/precio", "zone_name": "aintonio.dev" },
-    { "pattern": "aintonio.dev/precio/*", "zone_name": "aintonio.dev" }
+    // A pattern is compared with the whole address, query included, so without the * a link with ?utm_source=... is lost.
+    // It also catches addresses of the main site such as /demandas: src/index.js passes them on.
+    { "pattern": "aintonio.dev/demanda*", "zone_name": "aintonio.dev" },
+    { "pattern": "aintonio.dev/precio*", "zone_name": "aintonio.dev" }
   ]
 }
