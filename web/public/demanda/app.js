@@ -126,7 +126,7 @@ function versions() {
 	const issued = (k) => {
 		const at = day.issued?.[k];
 		if (at) return `${short(new Date(at).toLocaleDateString('sv-SE', tz))}, ${clock(at)}`;
-		return k.startsWith('hour_before') ? 'unos 10 minutos antes de la hora previa' : '–';
+		return k.startsWith('hour_before') ? '10 minutos antes de cada hora' : '–';
 	};
 	const error = (k) => (same.length ? same.reduce((a, r) => a + Math.abs(r.real - r[k]), 0) / same.length : null);
 	fill('d-versions', `Qué decía cada una para ${name} a las ${top.hour}`,
