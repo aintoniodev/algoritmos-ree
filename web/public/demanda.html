@@ -22,15 +22,19 @@
 <header class="wrap top"><a class="brand" href="/">aintonio.dev</a>
 <nav aria-label="Secciones"><a href="/demanda" aria-current="page">Demanda</a><a href="/precio">Precio</a></nav></header>
 <main class="wrap">
-<section class="intro">
+<section class="intro hero">
 <h1>Cuánta luz va a gastar España <em>mañana</em></h1>
-<p class="lead result" id="result">Previsión de la demanda eléctrica peninsular, hora a hora, comparada cada día con la de Red Eléctrica.</p>
+<div class="score" id="score" hidden>
+<h2 id="t-score">Nosotros y Red Eléctrica</h2>
+<p class="muted small" id="score-note"></p>
+<div id="duel"></div>
+<div class="wait"><div class="ticks" id="ticks" role="img"></div><p class="small" id="wait"></p></div>
+</div>
 <p id="stale" class="stale" role="status" hidden></p>
 </section>
 <section class="day" aria-labelledby="t-chart">
 <div class="bar"><h2 id="t-chart">El día, hora a hora</h2><div class="tabs" id="tabs" role="group" aria-label="Día"></div></div>
 <figure id="chart"></figure>
-<ul class="legend" id="legend"></ul>
 <p id="chart-note" class="muted small"></p>
 <dl class="now">
 <div><dt>Ahora mismo</dt><dd><b id="now">–</b> MW</dd><dd class="muted small" id="now-at"></dd></div>
@@ -38,29 +42,44 @@
 <div><dt>El pico de mañana</dt><dd><b id="peak">–</b> MW</dd><dd class="muted small" id="peak-at"></dd></div>
 </dl>
 </section>
-<section id="aciertos" aria-labelledby="t-scores">
-<h2 id="t-scores">¿Acierta?</h2>
-<p class="lead">Son previsiones guardadas antes de saber el resultado. Toca cada línea para ver el detalle.</p>
-<div class="more">
-<details id="d-versus"><summary><span>Quién falla menos</span><small></small></summary><div></div></details>
-<details id="d-peak"><summary><span>El pico del día</span><small></small></summary><div></div></details>
-<details id="d-band"><summary><span>¿Se cumple la banda?</span><small></small></summary><div></div></details>
-<details id="d-horizon"><summary><span>De una a seis horas antes</span><small></small></summary><div></div></details>
-<details id="d-days"><summary><span>Día a día</span><small></small></summary><div></div></details>
-<details id="d-versions"><summary><span>Cómo cambió la previsión</span><small></small></summary><div></div></details>
-<details id="d-numbers"><summary><span>Los números de cada hora</span><small></small></summary><div></div></details>
+<section id="aciertos" aria-labelledby="t-hist" hidden>
+<h2 id="t-hist">Quién falló menos cada día</h2>
+<p class="lead">Cada barra es un día. Cuanto más larga, más ventaja para quien falló menos.</p>
+<figure id="hist"></figure>
+<p id="read" class="read" aria-live="polite"></p>
+<p id="hist-note" class="muted small lim"></p>
+<div id="all" hidden><h3 class="gap">Todos, en los mismos días</h3><p class="muted small lim" id="all-note"></p><div id="rank"></div></div>
+</section>
+<section aria-labelledby="t-model">
+<h2 id="t-model">Nuestro modelo</h2>
+<p class="lead">Predice la demanda con lo que se ha gastado hasta ahora, el tiempo previsto y el calendario. No usa ninguna previsión de Red Eléctrica. Hay dos previsiones oficiales, una para cada pregunta.</p>
+<div class="pair" id="official"></div>
+<div id="trials" hidden>
+<h3 class="gap">Las aspirantes a sustituirlas</h3>
+<p class="muted small lim">Una aspirante solo pasa a oficial si cumple la regla que se escribió antes de empezar, con 30 días medidos.</p>
+<div class="pair" id="trial"></div>
 </div>
 </section>
-<section id="como" aria-labelledby="t-how">
-<h2 id="t-how">Cómo funciona</h2>
-<div class="more"><details><summary><span>Cuándo sale cada previsión</span><small>A las 09:50, a medianoche y cada hora</small></summary><div>
+<section id="detalle" aria-labelledby="t-more">
+<h2 id="t-more">Más detalle</h2>
+<div class="more">
+<details id="d-peak"><summary><span>La hora de más gasto</span><small></small></summary><div></div></details>
+<details id="d-band"><summary><span>El margen de la previsión</span><small></small></summary><div></div></details>
+<details id="d-horizon"><summary><span>De una a seis horas antes</span><small></small></summary><div></div></details>
+<details id="d-versus"><summary><span>Todas las comparaciones</span><small></small></summary><div></div></details>
+<details id="d-rule"><summary><span>Cómo va la prueba de cada una</span><small></small></summary><div></div></details>
+<details id="d-days"><summary><span>Todos los días, en números</span><small></small></summary><div></div></details>
+<details id="d-versions"><summary><span>Cómo cambió la previsión</span><small></small></summary><div></div></details>
+<details id="d-numbers"><summary><span>Los números de cada hora</span><small></small></summary><div></div></details>
+<details id="d-how"><summary><span>Cuándo sale cada previsión</span><small>A las 09:50, a medianoche y cada hora</small></summary><div>
 <div class="cols">
 <div><h3>09:50, la del día siguiente</h3><p>Oficial. Cada mañana se calcula el día siguiente entero con la demanda reciente, el tiempo previsto y el calendario.</p></div>
-<div><h3>23:50, la de medianoche</h3><p>A prueba. Se repite justo antes de empezar el día, con 14 horas más de datos. Su cuenta empezó el 1 de enero.</p></div>
-<div><h3>Cada hora, las seis siguientes</h3><p>Se corrige sobre la marcha con lo que se acaba de medir. Hay una oficial y otra a prueba, que se llama r3.</p></div>
+<div><h3>23:50, la de medianoche</h3><p>Aspirante. Se repite justo antes de empezar el día, con 14 horas más de datos. Su cuenta empezó el 1 de enero.</p></div>
+<div><h3>Cada hora, las seis siguientes</h3><p>Se corrige sobre la marcha con lo que se acaba de medir. Hay una oficial y una aspirante.</p></div>
 </div>
-<p class="lead">Cada previsión queda guardada en público, con su hora, antes de que ocurra. <span id="review"></span> Una previsión a prueba solo pasa a oficial si cumple la regla que se escribió antes de empezar, con 30 días medidos.</p>
-</div></details></div>
+<p class="muted">Cada previsión queda guardada en público, con su hora, antes de que ocurra. <span id="review"></span></p>
+</div></details>
+</div>
 </section>
 </main>
 <footer class="wrap small muted"><p>Datos de demanda: Red Eléctrica (REData y ESIOS). Esta página no es de Red Eléctrica ni tiene relación con ella. <a href="https://github.com/aintoniodev/algoritmos-ree">Código y previsiones</a>.</p><p id="updated"></p></footer>
