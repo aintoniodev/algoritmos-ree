@@ -22,6 +22,8 @@ h2+.lead{margin-top:12px}.gap{margin:clamp(36px,4vw,52px) 0 6px}.lim{max-width:7
 .val{fill:var(--fg);font:600 13px Sans,sans-serif;font-variant-numeric:tabular-nums}.val.off{fill:var(--muted);font-weight:400}
 .hit{fill:transparent;cursor:pointer}.hit.on{fill:var(--fg);fill-opacity:.08}.hit:focus-visible{outline:none;stroke:var(--fg);stroke-width:2}
 .read{color:var(--fg);margin-top:10px;min-height:1.6em}#hist-note{margin-top:8px}
+#lead{margin-top:22px}#lead svg{display:block;width:100%;overflow:visible}#lead-note p{margin-top:8px}
+#lead .val{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}.l.try{stroke-dasharray:2 5}
 #rank{margin-top:12px;max-width:760px;--name:11rem}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px}
 .card{border:1px solid var(--line);border-radius:12px;padding:20px 22px}.card h3{line-height:1.25}

@@ -213,6 +213,28 @@ function headline(p) {
 	$('wait').replaceChildren(...(p.rule ? [el('b', {}, `${n} de ${p.rule_days} días. `)] : []), luck(v, v.days, p.rule_days));
 }
 
+// Makes the marks of a chart readable by touch and keyboard: one stop of the tab key, then the arrows.
+function pickable(box, s, hits, start, show, chosen = () => {}) {
+	const pick = (i) => {
+		show(i);
+		hits.forEach((e, j) => { e.classList.toggle('on', j === i); e.setAttribute('tabindex', j === i ? 0 : -1); e.setAttribute('aria-pressed', String(j === i)); });
+	};
+	hits.forEach((e, i) => {
+		e.onpointerenter = e.onclick = e.onfocus = () => { chosen(i); pick(i); };
+		e.onkeydown = (ev) => {
+			const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: hits.length - 1 }[ev.key];
+			if (to == null) return;
+			ev.preventDefault();
+			hits[Math.max(0, Math.min(hits.length - 1, to))].focus();
+		};
+	});
+	s.append(...hits);
+	const focused = box.contains(document.activeElement);
+	box.replaceChildren(s);
+	pick(start);
+	if (focused) hits[start].focus();
+}
+
 let picked = null; // the day the reader chose; without one, the last that counts
 // One bar per day with the difference itself: up when we missed by less.
 function history(p) {
@@ -240,31 +262,74 @@ function history(p) {
 	s.append(svg('line', { x1: 0, x2: w, y1: zero, y2: zero, class: 'zero' }));
 	const why = (r) => (r.day === p.rule?.apart?.day ? ` Salió ${p.rule.apart.late_s} segundos tarde, no cuenta.` : r.out ? ' Salió tarde, no cuenta.' : '');
 	const hits = list.map((r, i) => svg('rect', { x: step * i, y: 20, width: step, height: h - 64, rx: 6, class: 'hit', role: 'button', 'aria-label': `${short(r.day)}: nosotros ${mw(r.ours)} MW, Red Eléctrica ${mw(r.ree)} MW.${why(r)}` }));
-	const pick = (i) => {
+	const show = (i) => {
 		const r = list[i];
 		$('read').replaceChildren(el('b', {}, `${short(r.day)}: `), (r.gain == null ? `nosotros fallamos ${mw(r.ours)} MW; falta el dato de Red Eléctrica.` : `nosotros fallamos ${mw(r.ours)} MW y Red Eléctrica ${mw(r.ree)} MW.`) + why(r));
-		hits.forEach((e, j) => { e.classList.toggle('on', j === i); e.setAttribute('tabindex', j === i ? 0 : -1); e.setAttribute('aria-pressed', String(j === i)); });
 	};
-	hits.forEach((e, i) => {
-		const r = list[i];
-		e.onpointerenter = e.onclick = e.onfocus = () => { picked = r.day; pick(i); };
-		e.onkeydown = (ev) => {
-			const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: n - 1 }[ev.key];
-			if (to == null) return;
-			ev.preventDefault();
-			hits[Math.max(0, Math.min(n - 1, to))].focus();
-		};
-	});
-	s.append(...hits);
-	const focused = box.contains(document.activeElement);
-	box.replaceChildren(s);
 	const was = list.findIndex((r) => r.day === picked), start = was >= 0 ? was : Math.max(0, list.findLastIndex((r) => r.gain != null && !r.out));
-	pick(start);
-	if (focused) hits[start].focus();
+	pickable(box, s, hits, start, show, (i) => { picked = list[i].day; });
 	const apart = p.rule?.apart, full = p.versus.find((x) => x.rival === p.rival);
 	$('hist-note').textContent = `Diferencia en MW.${n < rows.length ? ` Se ven los últimos ${n} días.` : ''}${list.some((r) => r.out) ? ' Barra hueca: nuestra previsión salió tarde y ese día no cuenta.' : ''}` +
 		(apart && full?.days ? ` El ${day(apart.day)} salió ${apart.late_s} segundos tarde. Si contara, serían ${full.days} días: ${mw(full.error)} MW nosotros y ${mw(full.rival_error)} MW Red Eléctrica (${less(full.skill)}).` : '') +
 		(p.rule ? '' : ` ${p.notes.map(plain).join(' ')}`);
+}
+
+// The error against how early the forecast is issued.  The two of the eve cover a whole day, so their lead time changes
+// with the hour: the axis names when each one is issued and is not a scale of hours.
+const LEADS = {
+	morning: { x: 0, tick: '09:50', name: 'La oficial de las 09:50 de la víspera' },
+	ree: { x: 0.85, name: 'La previsión de Red Eléctrica del día anterior' },
+	midnight: { x: 1.7, tick: '23:50', name: 'La aspirante de medianoche' },
+	...Object.fromEntries([6, 5, 4, 3, 2, 1].map((h) => [`h${h}`, { x: 8.9 - h, tick: `${h} h`, name: `La oficial de ${plural(h, 'hora', 'horas')} antes` }])),
+};
+let lead = 'h1'; // the chosen point
+
+function leadWords(c) {
+	const p = c.points, first = p[0].error, last = p.at(-1).error, lower = (t) => t[0].toLowerCase() + t.slice(1);
+	const worse = p.flatMap((q, i) => (i && q.error >= p[i - 1].error ? [[q, p[i - 1]]] : []));
+	$('t-lead').textContent = last >= first ? 'Predecir más cerca no nos ha hecho fallar menos' : worse.length ? 'De cerca fallamos menos, aunque no en cada paso' : 'Cuanto más cerca, menos fallamos';
+	$('lead-say').textContent = `Por ahora fallamos ${mw(first)} MW al predecir la víspera y ${mw(last)} una hora antes: ${less(1 - last / first).replace(' %', '\u00a0%')}.` +
+		worse.map(([q, before]) => ` ${LEADS[q.key].name} no mejora a ${lower(LEADS[before.key].name)}.`).join('');
+	const even = c.per_hour[0] * 2 >= c.per_hour[1];
+	$('lead-note').replaceChildren(el('p', {}, `${c.days < 30 ? 'Son pocos datos' : 'Datos'}: ${plural(c.hours, 'hora', 'horas')} de ${plural(c.days, 'día', 'días')}, del ${day(c.from)} al ${day(c.to)}. Todos los puntos usan esas mismas horas${even ? ', repartidas por todo el día' : '; unas horas del día pesan más que otras'}. Por eso las cifras pueden variar algo frente a las de arriba. ` +
+		`La aspirante sigue a prueba${c.rehearsal_days ? ` (${plural(c.rehearsal_days, 'día es', 'días son')} de ensayo)` : ''} y no hay ganador antes de 30 días.`), el('p', {}, 'Las dos previsiones de la víspera cubren el día entero: la de las 09:50 se adelanta entre 14 y 38 horas; la de medianoche, entre 0 y 24. ' +
+		(c.ree == null ? 'Falta la previsión del día anterior de Red Eléctrica en alguna de esas horas, así que no sale. ' : 'La de Red Eléctrica sale después de la nuestra de las 09:50. ') +
+		`La suya para las próximas horas coincide en ${c.ree_hourly} de las ${c.hours}: se compara aparte, en «De una a seis horas antes».`));
+}
+
+function leadChart(c) {
+	$('antelacion').hidden = !c;
+	if (!c) return;
+	leadWords(c);
+	const box = $('lead'), w = box.clientWidth, h = w < 520 ? 300 : 340, left = 28, right = 22, top = 44, bottom = 56;
+	const ours = c.points, list = [...ours, ...(c.ree == null ? [] : [{ key: 'ree', error: c.ree }])].sort((a, b) => LEADS[a.key].x - LEADS[b.key].x);
+	const max = Math.max(...list.map((p) => p.error)), base = h - bottom;
+	const x = (k) => left + (LEADS[k].x * (w - left - right)) / LEADS.h1.x, y = (v) => base - (v * (base - top)) / max;
+	const s = svg('svg', { viewBox: `0 0 ${w} ${h}`, height: h, role: 'group', 'aria-label': 'Fallo medio según cuándo sale la previsión. Muévete con las flechas.' });
+	s.append(svg('line', { x1: 0, x2: w, y1: base, y2: base, class: 'zero' }));
+	for (const [a, b, name] of [['morning', 'midnight', 'La víspera'], ['h6', 'h1', 'Antes de cada hora']]) {
+		s.append(svg('line', { x1: x(a) - 14, x2: x(b) + 14, y1: h - 24, y2: h - 24, class: 'grid' }), svg('text', { x: (x(a) + x(b)) / 2, y: h - 7, 'text-anchor': 'middle', class: 'side' }, name));
+	}
+	ours.slice(1).forEach((p, i) => {
+		const trial = [p.key, ours[i].key].includes('midnight');
+		s.append(svg('line', { x1: x(ours[i].key), y1: y(ours[i].error), x2: x(p.key), y2: y(p.error), class: trial ? 'l morning try' : 'l morning' }));
+	});
+	const tag = (k, dx, dy, name, anchor, cls) => s.append(svg('text', { x: x(k) + dx, y: y(list.find((p) => p.key === k).error) + dy, 'text-anchor': anchor, class: cls }, name));
+	for (const { key: k, error } of list) {
+		const cx = x(k), cy = y(error);
+		if (LEADS[k].tick) s.append(svg('text', { x: cx, y: base + 20, 'text-anchor': 'middle', class: 'axis' }, LEADS[k].tick));
+		s.append(k === 'ree' ? svg('path', { d: `M${cx} ${cy - 7}l7 7l-7 7l-7 -7Z`, class: 'd ree' }) : svg('circle', { cx, cy, r: 6, class: k === 'midnight' ? 'd midnight' : 'd morning' }));
+	}
+	const over = c.ree != null && c.ree >= ours[0].error; // REE's name goes on the free side of the line
+	for (const { key: k, error } of ours) k === 'morning' && over ? tag(k, 6, 22, mw(error), 'end', 'val') : tag(k, -4, -11, mw(error), 'start', 'val');
+	if (over || c.ree == null) tag('midnight', 8, 22, 'Aspirante', 'end', 'tag');
+	else tag('midnight', -4, -27, 'Aspirante', 'start', 'tag'); // REE's point is below
+	tag('h4', 8, 24, 'Nosotros', 'end', 'tag');
+	if (c.ree != null) { tag('ree', 0, over ? -13 : 22, mw(c.ree), 'middle', 'val'); tag('ree', 0, over ? -29 : 38, 'Red Eléctrica', 'middle', 'tag'); }
+	const edge = (i) => (i <= 0 ? 0 : i >= list.length ? w : (x(list[i - 1].key) + x(list[i].key)) / 2);
+	const hits = list.map((p, i) => svg('rect', { x: edge(i), y: 0, width: edge(i + 1) - edge(i), height: base + 26, rx: 6, class: 'hit', role: 'button', 'aria-label': `${LEADS[p.key].name}: ${mw(p.error)} MW de fallo medio.` }));
+	const show = (i) => $('lead-read').replaceChildren(el('b', {}, `${LEADS[list[i].key].name}: `), `${mw(list[i].error)} MW de fallo medio.`);
+	pickable(box, s, hits, Math.max(0, list.findIndex((p) => p.key === lead)), show, (i) => { lead = list[i].key; });
 }
 
 // Every rival scored on exactly the same days as the headline.
@@ -362,7 +427,7 @@ function scores() {
 	const s = data.scores;
 	if (!s) return;
 	const of = (k) => s.products.find((p) => p.key === k && p.versus), v = of('vispera');
-	headline(v); history(v); ranking(v); cards(of); details(of);
+	headline(v); history(v); leadChart(s.by_lead); ranking(v); cards(of); details(of);
 }
 
 function render() {
@@ -393,6 +458,7 @@ function redraw() {
 	if (!data) return;
 	chart();
 	history(data.scores?.products.find((p) => p.key === 'vispera' && p.versus));
+	leadChart(data.scores?.by_lead);
 }
 let timer;
 addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(redraw, 150); });
