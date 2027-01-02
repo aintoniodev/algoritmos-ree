@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-02T18:55:52+01:00",
+ "updated": "2027-01-02T19:12:37+01:00",
  "now": {
-  "at": "2027-01-02T18:45:00+01:00",
-  "mw": 32275
+  "at": "2027-01-02T19:00:00+01:00",
+  "mw": 32359
  },
  "days": [
   {
@@ -397,12 +397,12 @@
     },
     {
      "hour": "18:00",
-     "real": null,
+     "real": 32030,
      "morning": 31968,
      "midnight": 32320,
      "hour_before": 32081,
      "hour_before_r3": 32136,
-     "ree": 31216
+     "ree": 31200
     },
     {
      "hour": "19:00",
@@ -663,7 +663,7 @@
      "midnight": null,
      "hour_before": null,
      "hour_before_r3": null,
-     "ree": 31995,
+     "ree": 31993,
      "lo": 31184,
      "hi": 32487
     },
@@ -759,7 +759,7 @@
   ]
  },
  "scores": {
-  "scored_at": "2027-01-02T18:17:52+01:00",
+  "scored_at": "2027-01-02T19:12:07+01:00",
   "every": 7,
   "products": [
    {
@@ -1170,12 +1170,12 @@
     "band": null,
     "rival": "REE",
     "days": 10,
-    "error": 133.9,
+    "error": 133.6,
     "rival_error": 279.9,
     "state": "bien",
     "why": "146 MW mejor que REE y dentro de lo normal",
-    "on_time": 265,
-    "issued": 266,
+    "on_time": 266,
+    "issued": 267,
     "next_review": 14,
     "notes": [
      "REE no ha publicado su previsión en 2 de estos días: esos no se comparan."
@@ -1249,47 +1249,47 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 106.3,
-      "REE": 335.8,
+      "gridfc": 103.2,
+      "REE": 335.0,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 133.9,
-      "rival": 278.4,
-      "hours": 178
+      "gridfc": 133.4,
+      "rival": 278.7,
+      "hours": 179
      },
      {
       "h": 2,
-      "gridfc": 198.5,
-      "rival": 321.5,
-      "hours": 176
+      "gridfc": 197.8,
+      "rival": 324.4,
+      "hours": 177
      },
      {
       "h": 3,
-      "gridfc": 245.7,
-      "rival": 353.7,
-      "hours": 167
+      "gridfc": 244.5,
+      "rival": 352.0,
+      "hours": 168
      },
      {
       "h": 4,
-      "gridfc": 286.1,
-      "rival": 369.6,
-      "hours": 158
+      "gridfc": 284.3,
+      "rival": 368.7,
+      "hours": 159
      },
      {
       "h": 5,
-      "gridfc": 314.2,
-      "rival": 386.5,
-      "hours": 149
+      "gridfc": 312.6,
+      "rival": 389.1,
+      "hours": 150
      },
      {
       "h": 6,
-      "gridfc": 337.6,
-      "rival": 393.1,
-      "hours": 141
+      "gridfc": 336.4,
+      "rival": 397.0,
+      "hours": 142
      }
     ]
    },
@@ -1338,11 +1338,11 @@
     "rival": "rich",
     "days": 17,
     "error": 135.4,
-    "rival_error": 132.5,
+    "rival_error": 132.3,
     "state": "vigilar",
     "why": "va 3 MW peor que rich",
-    "on_time": 384,
-    "issued": 386,
+    "on_time": 385,
+    "issued": 387,
     "next_review": 21,
     "notes": [
      "Incluye días de ensayo: la cuenta publicada empieza el 1 de enero."
@@ -1446,50 +1446,97 @@
      },
      {
       "day": "2027-01-02",
-      "gridfc": 119.0,
-      "rich": 106.3,
+      "gridfc": 118.3,
+      "rich": 103.2,
       "late": false
      }
     ],
     "by_horizon": [
      {
       "h": 1,
-      "gridfc": 135.4,
-      "rival": 132.9,
-      "hours": 383
+      "gridfc": 135.3,
+      "rival": 132.7,
+      "hours": 384
      },
      {
       "h": 2,
-      "gridfc": 212.1,
-      "rival": 197.4,
-      "hours": 382
+      "gridfc": 211.6,
+      "rival": 197.1,
+      "hours": 383
      },
      {
       "h": 3,
-      "gridfc": 250.5,
-      "rival": 241.0,
-      "hours": 381
+      "gridfc": 250.4,
+      "rival": 240.4,
+      "hours": 382
      },
      {
       "h": 4,
-      "gridfc": 282.5,
-      "rival": 269.3,
-      "hours": 380
+      "gridfc": 282.1,
+      "rival": 268.6,
+      "hours": 381
      },
      {
       "h": 5,
-      "gridfc": 301.8,
-      "rival": 288.0,
-      "hours": 379
+      "gridfc": 301.1,
+      "rival": 287.4,
+      "hours": 380
      },
      {
       "h": 6,
-      "gridfc": 318.1,
-      "rival": 296.7,
-      "hours": 378
+      "gridfc": 317.4,
+      "rival": 296.3,
+      "hours": 379
      }
     ]
    }
-  ]
+  ],
+  "by_lead": {
+   "hours": 138,
+   "days": 6,
+   "from": "2026-12-26",
+   "to": "2026-12-31",
+   "rehearsal_days": 6,
+   "per_hour": [
+    5,
+    6
+   ],
+   "points": [
+    {
+     "key": "morning",
+     "error": 512.2
+    },
+    {
+     "key": "midnight",
+     "error": 392.7
+    },
+    {
+     "key": "h6",
+     "error": 336.0
+    },
+    {
+     "key": "h5",
+     "error": 319.6
+    },
+    {
+     "key": "h4",
+     "error": 295.7
+    },
+    {
+     "key": "h3",
+     "error": 261.3
+    },
+    {
+     "key": "h2",
+     "error": 216.8
+    },
+    {
+     "key": "h1",
+     "error": 136.3
+    }
+   ],
+   "ree": 571.4,
+   "ree_hourly": 60
+  }
  }
 }
