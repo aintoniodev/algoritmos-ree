@@ -22,7 +22,7 @@ from gridfc import esios
 from gridfc import live as day_ahead
 from gridfc.data import TZ
 from gridfc_intraday import live as intraday
-from tools import daily_report
+from tools import daily_report, demand_band
 from tools import score_intraday as si
 from tools import score_midnight as sm
 
@@ -67,16 +67,16 @@ def official(today: pd.Timestamp, real: pd.Series, before=day_ahead.ree_d1_befor
     return d1 * ratio.reindex(d1.index).fillna(usual)
 
 
-def hour_before() -> pd.Series:
+def hour_before(folder: Path = intraday.RICH_OUT) -> pd.Series:
     """What each hour's forecast said one hour ahead."""
-    d = si.on_time(intraday.read_issues(intraday.RICH_OUT))
+    d = si.on_time(intraday.read_issues(folder))
     if d.empty:
         return pd.Series(dtype=float)
     d = d[d["h"] == 1]
     return pd.Series(d["intradia_mw"].to_numpy(dtype=float), index=pd.DatetimeIndex(d["target_utc"]))
 
 
-def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series, hour: pd.Series) -> dict:
+def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series, hour: pd.Series, trial: pd.Series) -> dict:
     """Every hour of the local day `day`; a value that does not exist yet is null."""
     start, end = day.normalize(), (day.normalize() + pd.DateOffset(days=1))
     hours = pd.date_range(start, end, freq="1h", inclusive="left").tz_convert("UTC")
@@ -86,11 +86,25 @@ def day_rows(day: pd.Timestamp, real: pd.Series, ree: pd.Series, hour: pd.Series
         "morning": _column(day_ahead.LIVE / f"{name}.csv", "gridfc_mw"),
         "midnight": _column(sm.live.OUT / f"{name}.csv", "mid_mw"),
         "hour_before": hour,
+        "hour_before_r3": trial,
         "ree": ree,
     }
+    table = demand_band.load()
+    if name >= table["from"] and len(cols["morning"]):  # never on a day that had passed when the band was fixed
+        cols |= {k: v for k, v in demand_band.band(cols["morning"], table).items()}
     cols = {k: s[~s.index.duplicated()].reindex(hours) for k, s in cols.items()}
     rows = [{"hour": f"{t.tz_convert(TZ):%H:%M}", **{k: _num(s[t]) for k, s in cols.items()}} for t in hours]
     return {"day": name, "hours": rows}
+
+
+def issued(day: str) -> dict:
+    """When each forecast of the local day `day` was published: the time of its commit."""
+    files = {
+        "morning": (day_ahead.LIVE / f"{day}.csv", day_ahead._commit_time),
+        "midnight": (sm.live.OUT / f"{day}.csv", sm.committed_at),
+    }
+    at = {k: when(f) if f.exists() else None for k, (f, when) in files.items()}
+    return {k: t.tz_convert(TZ).isoformat() if t is not None else None for k, t in at.items()}
 
 
 def next_hours(now: pd.Timestamp) -> dict | None:
@@ -112,13 +126,14 @@ def build(now: pd.Timestamp) -> dict:
     today = now.normalize()
     r5 = si.fetch((today - pd.DateOffset(days=7)).date(), today.date())
     real = si.hourly_real(r5)
-    ree, hour = official(today, real), hour_before()
+    ree, hour, trial = official(today, real), hour_before(), hour_before(si.live_r3.R3_OUT)
+    days = [day_rows(today + pd.DateOffset(days=k), real, ree, hour, trial) for k in (-1, 0, 1)]
     raw = r5["Real"].dropna()
     f = daily_report.OUT / "summary.json"
     return {
         "updated": now.isoformat(timespec="seconds"),
         "now": {"at": raw.index[-1].tz_convert(TZ).isoformat(), "mw": _num(raw.iloc[-1])} if len(raw) else None,
-        "days": [day_rows(today + pd.DateOffset(days=k), real, ree, hour) for k in (-1, 0, 1)],
+        "days": [d | {"issued": issued(d["day"])} for d in days],
         "next": next_hours(now),
         "scores": json.loads(f.read_text()) if f.exists() else None,
     }

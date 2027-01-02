@@ -2,9 +2,10 @@
 
 `aintonio.dev/demanda`, servida por un Worker propio (`aintonio-redelectrica`) delante de la web principal, que no se toca.
 
-- `public/demanda.html` y `public/demanda/`: la página, sin compilación ni dependencias. `base.css` es el estilo común.
+- `public/demanda.html` y `public/demanda/`: la página, sin compilación ni dependencias. `base.css` y `page.css` los
+  comparte con `/precio`; lo que es solo de esta página va en `more.css`.
 - `src/index.js`: sirve las páginas y, en `/demanda/datos.json`, el fichero `datos.json` de la rama `live/web`.
-- Los datos los genera cada hora `tools/web_data.py` en el ordenador que emite las previsiones (`install-report.sh`).
+- Los datos los genera cada hora `tools/web_data.py` en GitHub Actions (`.github/workflows/forecast.yml`).
   Actualizarlos no exige desplegar.
 
 Desplegar solo cuando cambia la página: `cd web && npx wrangler deploy`. Probar en local: `npx wrangler dev`.

@@ -37,6 +37,7 @@ from gridfc import esios
 from gridfc import live as day_ahead
 from gridfc.data import TZ
 from gridfc_intraday import live as intraday
+from tools import demand_band, versus
 from tools import score_intraday as si
 from tools import score_midnight as sm
 from tools.ops import alert
@@ -57,6 +58,11 @@ LIMITS = {
 # How often the product beat its rival over that many days in the same backtest.
 WINS = {"vispera": {7: 0.79, 14: 0.86, 21: 0.85}, "medianoche": {7: 0.87, 14: 0.94, 21: 0.93}}
 
+# What each forecast is to the reader.  A trial only becomes the official one by the rule of its own PREREG file.
+OFFICIAL, TRIAL = "oficial", "a prueba"
+ROLES = {"vispera": OFFICIAL, "rich": OFFICIAL, "medianoche": TRIAL, "r3": TRIAL}
+RULE_DAYS = 30  # no PREREG gives a verdict with fewer
+
 
 @dataclass
 class Product:
@@ -68,6 +74,11 @@ class Product:
     on_time: int = 0
     notes: list[str] = field(default_factory=list)
     late: pd.DataFrame = field(default_factory=pd.DataFrame)  # days issued late: listed, never in a mean or a count
+    pairs: dict[str, pd.DataFrame] = field(default_factory=dict)  # rival: daily MAE of both on the hours both have
+    counted: int = 0  # days of the preregistered count
+    hours: dict[int, int] = field(default_factory=dict)  # hours compared at each horizon
+    peak: list[dict] = field(default_factory=list)
+    band: dict | None = None
 
 
 # ------------------------------------------------------------------ the review
@@ -115,6 +126,35 @@ def whole_days(ae: pd.DataFrame) -> pd.DataFrame:
     return sm.daily(ae).dropna(how="all")
 
 
+def peaks(real: pd.Series, ours: pd.Series, ree: pd.Series, days) -> list[dict]:
+    """Size and local hour of the highest hour of each day: measured, ours and REE's.  Only days with all the hours."""
+    d = pd.DataFrame({"real": real, "ours": ours, "ree": ree})
+    out = []
+    for day, x in d.groupby(d.index.tz_convert(TZ).strftime("%Y-%m-%d")):
+        if day not in days or x.isna().any(axis=None):
+            continue
+        row = {"day": day}
+        for k in x:
+            row |= {k: round(float(x[k].max())), f"{k}_hour": f"{x[k].idxmax().tz_convert(TZ):%H:%M}"}
+        out.append(row)
+    return out
+
+
+def band_score(real: pd.Series, forecast: pd.Series, days, table: dict) -> dict:
+    """The 80% band on the counted days since it was fixed: share of hours inside and mean width."""
+    day = pd.Series(forecast.index.tz_convert(TZ).strftime("%Y-%m-%d"), index=forecast.index)
+    keep = day.isin([d for d in days if d >= table["from"]]) & real.notna()
+    b, y = demand_band.band(forecast[keep], table), real[keep]
+    n = len(y)
+    return {
+        **{k: table[k] for k in ("promised", "from", "tests")},
+        "days": int(day[keep].nunique()),
+        "hours": n,
+        "hit": round(float(((y >= b["lo"]) & (y <= b["hi"])).mean()), 3) if n else None,
+        "width": round(float((b["hi"] - b["lo"]).mean())) if n else None,
+    }
+
+
 def score_day_ahead(now: pd.Timestamp) -> Product:
     fc = day_ahead.read_issued()
     fc["day"] = fc.index.tz_convert(TZ).strftime("%Y-%m-%d")
@@ -137,18 +177,24 @@ def score_day_ahead(now: pd.Timestamp) -> Product:
             old.append(s.set_axis(pd.to_datetime(s.index, utc=True)).get("prereg5_mw"))
     if any(s is not None for s in old):
         ae["modelo anterior"] = (pd.concat([s for s in old if s is not None]).reindex(fc.index) - y).abs()
+    ree = pd.Series(float("nan"), index=fc.index)
     try:
         d1, _ = day_ahead.ree_d1_before([dt.date.fromisoformat(d) for d in fc["day"].unique()])
         real = esios.hourly(esios.fetch(1293, first, last)).reindex(fc.index)
         k = pd.read_csv(esios.SCALE, index_col="local_hour")["factor"]
         hour = pd.Series(fc.index.tz_convert(TZ).hour, index=fc.index)
-        ae["REE D+1"] = (d1.reindex(fc.index) - real).abs() / real * y * hour.map(k)
+        ree = y + (d1.reindex(fc.index) - real) / real * y * hour.map(k)  # its error, moved to our scale
+        ae["REE D+1"] = (ree - y).abs()
     except RuntimeError as e:
         p.notes.append(f"REE no se pudo comparar hoy: {e}")
     D = whole_days(ae)
     apart = [d for d in D.index if d in g.index and not g[d]]
     kept = [d for d in D.index if d not in apart or d == APART]
     p.days = D.loc[kept]
+    whole = p.days.dropna(subset=["gridfc"]).index
+    p.counted = len(whole.drop(APART, errors="ignore"))
+    p.peak = peaks(y, fc["gridfc_mw"], ree, whole)
+    p.band = band_score(y, fc["gridfc_mw"], whole, demand_band.load())
     if APART in p.days.index:
         rest = p.days.drop(index=APART)["gridfc"]
         text = f"{rest.mean():.0f} MW ({len(rest)} días)" if len(rest) > 1 else "aún muy pocos días"
@@ -178,6 +224,7 @@ def score_midnight(now: pd.Timestamp) -> Product:
         pd.DataFrame({"gridfc": (F["mid_mw"] - y).abs(), "la de las 09:50": (F["k2_0950_mw"] - y).abs()})
     )
     start = str(sm.live.MIDNIGHT_START)[:10]
+    p.counted = int((p.days.index >= start).sum())
     if (p.days.index < start).any():
         p.notes.append(f"Incluye días de ensayo: la cuenta publicada empieza el {spanish(start)}.")
     return p
@@ -210,11 +257,16 @@ def score_intraday(model: str) -> tuple[Product, pd.DataFrame]:
         raw = raw[pd.to_datetime(raw["tau"], utc=True) >= si.TESTS[model].start]
     p.issued, p.on_time = raw["tau"].nunique(), raw[raw["on_time"]]["tau"].nunique()
     if model == "r3":
-        p.notes.append(f"En ensayo hasta el {spanish(si.live_r3.R3_START)}.")
+        p.notes.append(f"Incluye días de ensayo: la cuenta publicada empieza el {spanish(si.live_r3.R3_START)}.")
+    closed = p.days.index[p.days.index < f"{pd.Timestamp.now(TZ):%Y-%m-%d}"]
+    p.counted = int((closed >= str(si.TESTS[model].start)[:10]).sum())
+    both = ae.dropna(subset=[p.rival])
+    p.pairs = {p.rival: both[both["h"] == 1].groupby("day")[["gridfc", p.rival]].mean()}
+    p.hours = {int(h): int(n) for h, n in both.groupby("h").size().items()}
     lost = p.days[p.rival].isna().sum()
     if lost:
         p.notes.append(f"{p.rival} no ha publicado su previsión en {lost} de estos días: esos no se comparan.")
-    return p, ae.dropna(subset=[p.rival]).groupby("h")[["gridfc", p.rival]].mean()
+    return p, both.groupby("h")[["gridfc", p.rival]].mean()
 
 
 # ------------------------------------------------------------------ the computer
@@ -339,6 +391,16 @@ def page(products: list[Product], horizons: dict[str, pd.DataFrame], problems: l
     return "\n".join(out)
 
 
+def comparisons(p: Product, now: pd.Timestamp) -> list[dict]:
+    """The product against each rival on the closed days that both have; late days never enter."""
+    pairs = p.pairs or {c: p.days[["gridfc", c]] for c in p.days if c != "gridfc"}
+    out = []
+    for rival, d in pairs.items():
+        d = d[d.index < f"{now:%Y-%m-%d}"]
+        out.append({"rival": rival, **versus.versus(d["gridfc"], d[rival])})
+    return sorted(out, key=lambda x: x["rival"] != p.rival)
+
+
 def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, every: int) -> dict:
     """The scores without anything about this computer: it is published."""
     num = lambda v: None if pd.isna(v) else round(float(v), 1)  # noqa: E731
@@ -350,6 +412,12 @@ def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, eve
             {
                 "key": p.key,
                 "title": p.title,
+                "role": ROLES.get(p.key),
+                "counted": p.counted,
+                "rule_days": RULE_DAYS,
+                "versus": comparisons(p, now),
+                "peak": p.peak[-60:],
+                "band": p.band,
                 "rival": p.rival,
                 "days": len(both),
                 "error": num(both["gridfc"].mean()) if len(both) else None,
@@ -365,7 +433,7 @@ def summary(products: list[Product], horizons: dict[str, pd.DataFrame], now, eve
                     for d, r in pd.concat([p.days, p.late]).sort_index().tail(60).iterrows()
                 ],
                 "by_horizon": [
-                    {"h": int(h), "gridfc": num(r["gridfc"]), "rival": num(r[p.rival])}
+                    {"h": int(h), "gridfc": num(r["gridfc"]), "rival": num(r[p.rival]), "hours": p.hours.get(int(h))}
                     for h, r in horizons.get(p.key, pd.DataFrame()).iterrows()
                 ],
             }

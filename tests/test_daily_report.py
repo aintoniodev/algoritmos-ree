@@ -76,13 +76,15 @@ def test_day_rows_follow_the_local_day(day: str, hours: int, tmp_path, monkeypat
     monkeypatch.setattr(wd.sm.live, "OUT", tmp_path)
     t = pd.Timestamp(day, tz=dr.TZ)
     real = pd.Series([25000.4], index=[t.tz_convert("UTC")])
-    rows = wd.day_rows(t, real, pd.Series(dtype=float), pd.Series(dtype=float))["hours"]
+    none = pd.Series(dtype=float)
+    rows = wd.day_rows(t, real, none, none, none)["hours"]
     assert len(rows) == hours and rows[0] == {
         "hour": "00:00",
         "real": 25000,
         "morning": None,
         "midnight": None,
         "hour_before": None,
+        "hour_before_r3": None,
         "ree": None,
     }
 
