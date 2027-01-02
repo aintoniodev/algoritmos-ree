@@ -1,0 +1,18 @@
+/* Only for /demanda: base.css and page.css are shared with /precio. */
+.intro{padding-bottom:0}.intro .result{color:var(--fg);max-width:62ch}
+.day{padding-top:clamp(20px,3vw,36px)}.day .now{margin-top:24px}
+.band80{fill:var(--ours);opacity:.14}
+.more{margin-top:24px;border-top:1px solid var(--line)}
+.more details{margin:0;border-bottom:1px solid var(--line)}
+.more summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;padding:16px 32px 16px 0;position:relative;list-style:none;color:var(--fg)}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:'+';position:absolute;right:6px;top:14px;font-size:1.3rem;line-height:1.2;color:var(--muted)}
+.more details[open]>summary::after{content:'−'}
+.more summary span{font-weight:600}.more summary small{font-size:.9rem;color:var(--muted)}
+.more details>div{padding-bottom:24px}.more h3{margin:26px 0 6px}.more details>div>p{max-width:70ch;margin-top:12px}
+.more .cols{margin-top:10px}.more td.why{white-space:normal;min-width:16ch}
+@media(max-width:700px){.intro{padding-top:22px}.intro h1{font-size:2rem;max-width:none}.intro .lead{margin-top:12px}
+.day{padding-top:18px}.day #t-chart{font-size:1.25rem}.bar{gap:8px 16px}.tabs button{padding:9px 12px}.more summary small{flex-basis:100%}
+.day .now{grid-template-columns:repeat(3,1fr)}.day .now>div,.day .now>div+div{padding:12px 8px 12px 0;border-top:0}.day .now>div+div{padding-left:10px;border-left:1px solid var(--line)}
+.day .now b{font-size:1.25rem}.day .now dt,.day .now dd.small{font-size:.8rem}}
+@media(min-width:701px){#d-versus table{font-size:.86rem}#d-versus th,#d-versus td{padding-right:10px}}

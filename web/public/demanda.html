@@ -15,6 +15,7 @@
 <link rel="preload" href="/demanda/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/demanda/base.css">
 <link rel="stylesheet" href="/demanda/page.css">
+<link rel="stylesheet" href="/demanda/more.css">
 <script src="/demanda/app.js" defer></script>
 </head>
 <body>
@@ -23,36 +24,43 @@
 <main class="wrap">
 <section class="intro">
 <h1>Cuánta luz va a gastar España <em>mañana</em></h1>
-<p class="lead">Previsión de la demanda eléctrica peninsular, hora a hora. Cada día se compara con lo que pasó de verdad y con la previsión de Red Eléctrica.</p>
+<p class="lead result" id="result">Previsión de la demanda eléctrica peninsular, hora a hora, comparada cada día con la de Red Eléctrica.</p>
 <p id="stale" class="stale" role="status" hidden></p>
+</section>
+<section class="day" aria-labelledby="t-chart">
+<div class="bar"><h2 id="t-chart">El día, hora a hora</h2><div class="tabs" id="tabs" role="group" aria-label="Día"></div></div>
+<figure id="chart"></figure>
+<ul class="legend" id="legend"></ul>
+<p id="chart-note" class="muted small"></p>
 <dl class="now">
 <div><dt>Ahora mismo</dt><dd><b id="now">–</b> MW</dd><dd class="muted small" id="now-at"></dd></div>
 <div><dt>Dentro de una hora</dt><dd><b id="soon">–</b> MW</dd><dd class="muted small" id="soon-at"></dd></div>
-<div><dt>El pico del día siguiente</dt><dd><b id="peak">–</b> MW</dd><dd class="muted small" id="peak-at"></dd></div>
+<div><dt>El pico de mañana</dt><dd><b id="peak">–</b> MW</dd><dd class="muted small" id="peak-at"></dd></div>
 </dl>
-</section>
-<section aria-labelledby="t-chart">
-<div class="bar"><h2 id="t-chart">El día, hora a hora</h2><div class="tabs" id="tabs" role="group" aria-label="Día"></div></div>
-<ul class="legend" id="legend"></ul>
-<figure id="chart"></figure>
-<p id="chart-note" class="muted small"></p>
-<details><summary>Ver los números</summary><div class="scroll" id="numbers"></div></details>
 </section>
 <section id="aciertos" aria-labelledby="t-scores">
 <h2 id="t-scores">¿Acierta?</h2>
-<p class="lead">Error medio en megavatios: cuanto más bajo, mejor. Son previsiones guardadas antes de saber el resultado, no pruebas con datos del pasado.</p>
-<div class="scroll" id="scores"></div>
-<div id="days"></div>
-<div id="notes" class="muted small"></div>
+<p class="lead">Son previsiones guardadas antes de saber el resultado. Toca cada línea para ver el detalle.</p>
+<div class="more">
+<details id="d-versus"><summary><span>Quién falla menos</span><small></small></summary><div></div></details>
+<details id="d-peak"><summary><span>El pico del día</span><small></small></summary><div></div></details>
+<details id="d-band"><summary><span>¿Se cumple la banda?</span><small></small></summary><div></div></details>
+<details id="d-horizon"><summary><span>De una a seis horas antes</span><small></small></summary><div></div></details>
+<details id="d-days"><summary><span>Día a día</span><small></small></summary><div></div></details>
+<details id="d-versions"><summary><span>Cómo cambió la previsión</span><small></small></summary><div></div></details>
+<details id="d-numbers"><summary><span>Los números de cada hora</span><small></small></summary><div></div></details>
+</div>
 </section>
 <section id="como" aria-labelledby="t-how">
 <h2 id="t-how">Cómo funciona</h2>
+<div class="more"><details><summary><span>Cuándo sale cada previsión</span><small>A las 09:50, a medianoche y cada hora</small></summary><div>
 <div class="cols">
-<div><h3>09:50, la del día siguiente</h3><p>Cada mañana se calcula el día siguiente entero con la demanda reciente, el tiempo previsto y el calendario.</p></div>
-<div><h3>23:50, la de medianoche</h3><p>Se repite justo antes de empezar el día, con 14 horas más de datos. Está en ensayo hasta el 1 de enero.</p></div>
-<div><h3>Cada hora, las seis siguientes</h3><p>Se corrige sobre la marcha con lo que se acaba de medir.</p></div>
+<div><h3>09:50, la del día siguiente</h3><p>Oficial. Cada mañana se calcula el día siguiente entero con la demanda reciente, el tiempo previsto y el calendario.</p></div>
+<div><h3>23:50, la de medianoche</h3><p>A prueba. Se repite justo antes de empezar el día, con 14 horas más de datos. Su cuenta empezó el 1 de enero.</p></div>
+<div><h3>Cada hora, las seis siguientes</h3><p>Se corrige sobre la marcha con lo que se acaba de medir. Hay una oficial y otra a prueba, que se llama r3.</p></div>
 </div>
-<p class="lead">Cada previsión queda guardada en público, con su hora, antes de que ocurra. <span id="review"></span> El veredicto necesita 30 días: con menos, el azar pesa mucho.</p>
+<p class="lead">Cada previsión queda guardada en público, con su hora, antes de que ocurra. <span id="review"></span> Una previsión a prueba solo pasa a oficial si cumple la regla que se escribió antes de empezar, con 30 días medidos.</p>
+</div></details></div>
 </section>
 </main>
 <footer class="wrap small muted"><p>Datos de demanda: Red Eléctrica (REData y ESIOS). Esta página no es de Red Eléctrica ni tiene relación con ella. <a href="https://github.com/aintoniodev/algoritmos-ree">Código y previsiones</a>.</p><p id="updated"></p></footer>
